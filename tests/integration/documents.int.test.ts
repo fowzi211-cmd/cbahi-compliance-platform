@@ -210,8 +210,9 @@ describe("approval, versions and citing", () => {
       qm,
       facilityId,
       policy({
-        reviewOn: "2027-01-01",
-        expiresOn: "2027-06-30",
+        // Far-future dates: these steps read the real clock, so dates near today go stale.
+        reviewOn: "2099-01-01",
+        expiresOn: "2099-06-30",
       }),
     ));
     const assessmentId = await startAssessment(qm, facilityId, { frameworkId });
@@ -269,12 +270,12 @@ describe("approval, versions and citing", () => {
     ).toBe("documentNotCitable");
     // After its expiry date the version no longer counts as evidence.
     expect(
-      (await listCitableVersions(qm, facilityId, new Date("2027-07-02T00:00:00Z"))).some(
+      (await listCitableVersions(qm, facilityId, new Date("2099-07-02T00:00:00Z"))).some(
         (c) => c.versionId === v1,
       ),
     ).toBe(false);
     expect(
-      (await listCitableVersions(qm, facilityId, new Date("2027-03-01T00:00:00Z"))).some(
+      (await listCitableVersions(qm, facilityId, new Date("2099-03-01T00:00:00Z"))).some(
         (c) => c.versionId === v1,
       ),
     ).toBe(true);
