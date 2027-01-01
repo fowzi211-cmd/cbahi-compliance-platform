@@ -51,6 +51,7 @@ export type { MembershipRole } from "./domain/schemas";
 export { membershipRoles } from "./domain/schemas";
 export { facilityTypes, type FacilityType } from "./domain/facility-types";
 export { isOnboardingStep, onboardingSteps, stepAfter } from "./domain/onboarding";
+export { invitationValidityDays } from "./domain/invitations";
 export type { OnboardingStep } from "./domain/onboarding";
 
 /**

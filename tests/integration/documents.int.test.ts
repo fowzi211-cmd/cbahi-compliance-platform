@@ -209,8 +209,9 @@ describe("approval, versions and citing", () => {
     ({ documentId, versionId: v1 } = await createDocument(
       qm,
       facilityId,
+      // Far-future dates: the version's state is computed against the real clock, so a date
+      // that passes during the project's life would turn "current" into "reviewDue".
       policy({
-        // Far-future dates: these steps read the real clock, so dates near today go stale.
         reviewOn: "2099-01-01",
         expiresOn: "2099-06-30",
       }),
