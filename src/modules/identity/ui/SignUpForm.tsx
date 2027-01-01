@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldHint, Input, Label } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "../domain/auth-errors";
@@ -62,16 +63,17 @@ export function SignUpForm({
       </Field>
       <Field>
         <Label htmlFor="password">{t("fields.password")}</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           dir="ltr"
           required
           minLength={12}
           maxLength={128}
           aria-describedby="password-hint"
+          showLabel={t("fields.showPassword")}
+          hideLabel={t("fields.hidePassword")}
         />
         <FieldHint id="password-hint">{t("signUp.passwordHint")}</FieldHint>
       </Field>

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Label } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "../domain/auth-errors";
@@ -42,16 +43,17 @@ export function SignInForm({ next }: { next: string }) {
       </Field>
       <Field>
         <Label htmlFor="password">{t("fields.password")}</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           dir="ltr"
           required
+          showLabel={t("fields.showPassword")}
+          hideLabel={t("fields.hidePassword")}
         />
       </Field>
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" disabled={pending} className="w-full">
         {t("signIn.submit")}
       </Button>
     </form>
