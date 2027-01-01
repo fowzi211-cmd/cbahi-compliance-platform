@@ -89,4 +89,4 @@ _DoD:_ every item in brief §11 is demonstrated by an automated test, and all te
 
 ## Phase 2 (designed for, not scheduled)
 
-KPI tracking with run charts · staff credentialing (SCFHS, BLS/ACLS) · incident reporting · CBAHI/JCI/MOH crosswalk · anonymous benchmarking (k ≥ 5) · an AI guidance assistant using our own guidance content only · seasonal (Hajj) facilities with time-bounded cycles · SMS and WhatsApp channels · a payment gateway (Moyasar or HyperPay) · production deployment in a KSA region.
+KPI tracking with run charts · staff credentialing (SCFHS, BLS/ACLS) · incident reporting · CBAHI/JCI/MOH crosswalk · anonymous benchmarking (k ≥ 5) · an AI guidance assistant using our own guidance content only · seasonal (Hajj) facilities with time-bounded cycles · SMS and WhatsApp channels · a payment gateway (Moyasar or HyperPay; settings screen done, charging to do) · production deployment in a KSA region.

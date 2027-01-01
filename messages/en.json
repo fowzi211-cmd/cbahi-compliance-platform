@@ -532,7 +532,8 @@
       "standards": "Standards library",
       "tenants": "Tenants",
       "consultants": "Consultants",
-      "requests": "Help requests"
+      "requests": "Help requests",
+      "payments": "Payment gateway"
     },
     "tenants": {
       "title": "Tenants",
@@ -593,6 +594,84 @@
         "start": "Start",
         "complete": "Mark done",
         "cancel": "Cancel"
+      }
+    },
+    "payments": {
+      "title": "Payment gateway",
+      "intro": "The gateway facilities will pay their subscriptions through. Enter the keys from your merchant account, test them in test mode, then enable one gateway.",
+      "secretsKeyMissing": "PAYMENT_SECRETS_KEY is not set on the server, so secret keys cannot be saved. Add it to the environment (see .env.example) and restart.",
+      "status": {
+        "enabled": "Payments go through {provider} ({mode}).",
+        "none": "No gateway is enabled. Facilities cannot pay online yet."
+      },
+      "notYetCharging": "Online charging of subscriptions is not built yet. Until then, tiers are still set by hand on the tenants page.",
+      "providers": {
+        "moyasar": {
+          "name": "Moyasar",
+          "about": "Cards, mada, Apple Pay and STC Pay. Keys are under Settings › API keys in the Moyasar dashboard."
+        },
+        "hyperpay": {
+          "name": "HyperPay",
+          "about": "COPYandPAY. HyperPay gives one entity id per payment brand and an access token."
+        }
+      },
+      "modes": {
+        "test": "Test",
+        "live": "Live"
+      },
+      "mode": "Mode",
+      "modeHint": "Test mode takes no real money. Keys must match the mode.",
+      "enabled": "Enabled",
+      "disabled": "Off",
+      "optional": "optional",
+      "fields": {
+        "moyasar": {
+          "publishableKey": "Publishable key",
+          "secretKey": "Secret key",
+          "webhookSecret": "Webhook secret token"
+        },
+        "hyperpay": {
+          "entityIdCard": "Entity id: Visa / Mastercard",
+          "entityIdMada": "Entity id: mada",
+          "entityIdApplePay": "Entity id: Apple Pay",
+          "accessToken": "Access token",
+          "webhookKey": "Webhook decryption key"
+        }
+      },
+      "hints": {
+        "moyasar": {
+          "publishableKey": "Starts with pk_test_ or pk_live_."
+        },
+        "hyperpay": {
+          "entityIdCard": "32 characters, from HyperPay.",
+          "entityIdMada": "32 characters. mada has its own entity at HyperPay.",
+          "entityIdApplePay": "32 characters, if Apple Pay is on your account."
+        }
+      },
+      "secretStored": "Saved (ends {last}). Leave blank to keep it.",
+      "secretNotSet": "Not set.",
+      "clearSecret": "Remove the saved value",
+      "secretsHint": "Secret keys are encrypted before they are stored and are never shown again.",
+      "problems": {
+        "missing": "Required before the gateway can be enabled.",
+        "format": "This does not look like a valid value.",
+        "mode": "This key is for the other mode."
+      },
+      "save": "Save",
+      "saved": "Saved.",
+      "enable": "Enable",
+      "disable": "Turn off",
+      "cannotEnableYet": "Fill in the required fields before enabling. Enabling this gateway turns off any other.",
+      "updatedAt": "Last changed {date}",
+      "neverSaved": "Not set up yet.",
+      "errors": {
+        "invalid": "Check the form and try again.",
+        "forbidden": "You are not allowed to do this.",
+        "rateLimited": "Too many attempts. Try again later.",
+        "invalidFields": "Some values are not valid. See the fields below.",
+        "incomplete": "An enabled gateway must stay complete. Turn it off first to remove a key.",
+        "secretsKeyMissing": "Secret keys cannot be saved: PAYMENT_SECRETS_KEY is not set on the server.",
+        "secretsUnreadable": "The saved secret keys cannot be read (the server's encryption key changed). Enter them again."
       }
     }
   },

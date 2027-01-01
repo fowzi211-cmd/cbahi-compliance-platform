@@ -793,6 +793,18 @@ describe("database layer (RLS) on its own", () => {
     expect(rows.map((row) => row.id)).toEqual([b.facility.id]);
   });
 
+  it("keeps the app role away from the payment gateway settings", async () => {
+    for (const sql of [
+      "SELECT 1 FROM payment_gateway LIMIT 1",
+      "UPDATE payment_gateway SET enabled = false",
+      "INSERT INTO payment_gateway (provider, updated_at) VALUES ('moyasar', now())",
+    ]) {
+      await expect(withTenant(a.ctx, (tx) => tx.$executeRawUnsafe(sql))).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+  });
+
   it("keeps the app role away from password hashes, sessions and TOTP secrets", async () => {
     for (const table of ["auth_account", "auth_session", "auth_two_factor", "auth_verification"]) {
       await expect(
