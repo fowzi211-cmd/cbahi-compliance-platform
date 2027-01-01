@@ -1330,3 +1330,33 @@ model RateLimitBucket {
 
   @@map("rate_limit_bucket")
 }
+
+enum PaymentProvider {
+  moyasar
+  hyperpay
+}
+
+enum PaymentMode {
+  test
+  live
+}
+
+// Payment gateway settings: one row per supported provider, kept even when another one is in
+// use so switching back does not lose its keys. Not tenant-owned: this is the platform's own
+// merchant account. The app role has no access (hand-written REVOKE); the platform admin
+// reads and writes it through the system connection. At most one row is enabled (partial
+// unique index in the migration). Secrets are encrypted in the app (lib/secrets.ts) before
+// they reach the database, so a database dump alone does not reveal them.
+model PaymentGateway {
+  provider         PaymentProvider @id
+  mode             PaymentMode     @default(test)
+  enabled          Boolean         @default(false)
+  // Non-secret settings, such as a publishable key or an entity id (zod-checked per provider).
+  publicConfig     Json            @default("{}") @map("public_config")
+  // AES-256-GCM ciphertext of the provider's secrets as JSON; null when none are set.
+  secretsEncrypted String?         @map("secrets_encrypted")
+  updatedBy        String?         @map("updated_by") @db.Uuid
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("payment_gateway")
+}

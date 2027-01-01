@@ -25,6 +25,12 @@ export const envSchema = z.object({
   PDF_RENDERER: z.enum(["playwright", "fake"]).default("playwright"),
   PDF_CHROMIUM_PATH: z.string().min(1).optional(),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
+  // 32 random bytes, base64. Encrypts payment gateway secrets (lib/secrets.ts). Optional so the
+  // app starts without it; the payment settings screen then refuses to store secrets.
+  PAYMENT_SECRETS_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64")
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
