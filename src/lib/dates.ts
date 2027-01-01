@@ -42,6 +42,15 @@ export function formatDate(
   return showHijri ? `${gregorian} (${formatHijri(date, locale, style)})` : gregorian;
 }
 
+/** A calendar month and year, e.g. "November 2026" / "نوفمبر 2026", for periodic figures. */
+export function formatMonth(date: Date, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(gregorianLocale[locale], {
+    year: "numeric",
+    month: "long",
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
 export function formatDateTime(date: Date, locale: AppLocale): string {
   return new Intl.DateTimeFormat(gregorianLocale[locale], {
     dateStyle: "medium",

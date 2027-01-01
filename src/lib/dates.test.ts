@@ -4,6 +4,7 @@ import {
   formatDate,
   formatGregorian,
   formatHijri,
+  formatMonth,
   startOfRiyadhDay,
   toRiyadhDay,
 } from "./dates";
@@ -22,6 +23,18 @@ describe("formatGregorian", () => {
   it("shows the Saudi calendar day, not the UTC day", () => {
     // 22:30 UTC on 18 Oct is 01:30 on 19 Oct in Riyadh.
     expect(formatGregorian(new Date("2026-10-18T22:30:00Z"), "en")).toBe("19 October 2026");
+  });
+});
+
+describe("formatMonth", () => {
+  it("names the Gregorian month and year with Latin digits", () => {
+    expect(formatMonth(new Date("2026-11-15T12:00:00Z"), "ar")).toBe("نوفمبر 2026");
+    expect(formatMonth(new Date("2026-11-15T12:00:00Z"), "en")).toBe("November 2026");
+  });
+
+  it("uses the Riyadh month, not the UTC month", () => {
+    // 22:00 UTC on 31 Oct is 01:00 on 1 Nov in Riyadh.
+    expect(formatMonth(new Date("2026-10-31T22:00:00Z"), "en")).toBe("November 2026");
   });
 });
 

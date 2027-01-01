@@ -117,6 +117,18 @@ export function listScores(tx: Tx, tenantId: string, assessmentId: string) {
               document: { select: { id: true, titleAr: true, titleEn: true } },
             },
           },
+          recordUpload: {
+            select: {
+              id: true,
+              periodStart: true,
+              periodEnd: true,
+              method: true,
+              value: true,
+              numerator: true,
+              denominator: true,
+              source: { select: { id: true, nameAr: true, nameEn: true } },
+            },
+          },
         },
       },
     },
@@ -165,6 +177,7 @@ export function insertEvidence(
     note: string | null;
     url: string | null;
     documentVersionId: string | null;
+    recordUploadId: string | null;
     createdBy: string;
   },
 ) {

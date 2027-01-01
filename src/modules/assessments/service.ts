@@ -3,6 +3,7 @@ import { withTenant, type TenantContext, type Tx } from "@/lib/db";
 import { DomainError, ForbiddenError } from "@/lib/errors";
 import { recordAudit } from "@/modules/audit/service";
 import { findCitableVersion } from "@/modules/documents/service";
+import { citedRecordView, findCitableRecord } from "@/modules/records/service";
 import {
   capaCountsIn,
   listFindings,
@@ -63,6 +64,7 @@ export type AssessmentError =
   | "incomplete"
   | "documentRequired"
   | "documentNotCitable"
+  | "recordNotCitable"
   | "invalidUrl"
   | "noteRequired"
   | "unknownLevel"
@@ -340,7 +342,10 @@ export async function getAssessmentSheet(ctx: AccessContext, assessmentId: strin
                   })(),
                   comment: score.comment,
                   scoredAt: score.scoredAt,
-                  evidence: score.evidence,
+                  evidence: score.evidence.map(({ recordUpload, ...item }) => ({
+                    ...item,
+                    record: recordUpload ? citedRecordView(recordUpload) : null,
+                  })),
                 }
               : null,
           };
@@ -415,6 +420,10 @@ const scoreInput = z.object({
         .union([z.uuid(), z.literal("")])
         .nullish()
         .transform((value) => value || null),
+      recordUploadId: z
+        .union([z.uuid(), z.literal("")])
+        .nullish()
+        .transform((value) => value || null),
     })
     .nullish(),
 });
@@ -444,6 +453,14 @@ export async function saveElementScore(
     const problem = evidenceProblem(data.evidence);
     if (problem) throw new DomainError<AssessmentError>(problem);
     evidence = data.evidence;
+    if (evidence.kind !== "kpi") {
+      evidence = { ...evidence, recordUploadId: null };
+    } else if (evidence.recordUploadId) {
+      // A figure of one of this facility's record sources.
+      if (!(await findCitableRecord(ctx, assessment.facilityId, evidence.recordUploadId))) {
+        throw new DomainError<AssessmentError>("recordNotCitable");
+      }
+    }
     if (evidence.kind !== "document") {
       evidence = { ...evidence, documentVersionId: null };
     } else if (evidence.documentVersionId) {
@@ -481,6 +498,7 @@ export async function saveElementScore(
           note: evidence.note,
           url: evidence.url,
           documentVersionId: evidence.documentVersionId,
+          recordUploadId: evidence.recordUploadId,
           createdBy: ctx.userId,
         })
       ).id;
@@ -525,6 +543,7 @@ export async function saveElementScore(
           kind: evidence.kind,
           url: evidence.url,
           documentVersionId: evidence.documentVersionId,
+          recordUploadId: evidence.recordUploadId,
         },
       });
     }

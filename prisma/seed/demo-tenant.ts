@@ -42,6 +42,13 @@ import {
   type AccessContext,
 } from "@/modules/tenancy/service";
 import { createTemplate, startRun } from "@/modules/tracers/service";
+import {
+  createRecordSource,
+  setRecordMapping,
+  setRecordSourceElement,
+  uploadRecord,
+} from "@/modules/records/service";
+import { demoRecordFile, demoRecordSources } from "./demo-records";
 
 // The M17 demo tenant: «مستوصف النور التجريبي» (Al-Noor Demo Polyclinic), a fictional
 // polyclinic with six months of history, scored against the fictional DEMO-AMB edition.
@@ -507,6 +514,11 @@ export async function seedDemoTenant(): Promise<"created" | "exists" | "skipped"
 
   const fullAssessmentDays = [3, 90, 168];
   let pharmacyProcedure = "";
+  const recordSources: {
+    id: string;
+    source: (typeof demoRecordSources)[number];
+    months: number;
+  }[] = [];
 
   for (let day = 0; day < HISTORY_DAYS; day++) {
     if (day === 1) {
@@ -653,6 +665,55 @@ export async function seedDemoTenant(): Promise<"created" | "exists" | "skipped"
     }
 
     if (day === 170) await addDocument(170, documents[6]!, false);
+
+    // Record sources: the quality manager sets up four local logs on day 2, and each month's
+    // export is uploaded on the 3rd of the next month by whoever keeps the log.
+    if (day === 2) {
+      const when = mark(at(2, 13));
+      for (const source of demoRecordSources) {
+        const id = await createRecordSource(
+          ctx.quality,
+          facilityId,
+          {
+            nameAr: source.nameAr,
+            nameEn: source.nameEn,
+            departmentId: departmentIds[source.department],
+            frequency: "monthly",
+            method: source.method,
+            target: source.target,
+            targetDirection: source.targetDirection,
+          },
+          when,
+        );
+        await setRecordMapping(ctx.quality, id, {
+          headers: source.headers,
+          valueColumn: source.valueColumn,
+          dateColumn: source.dateColumn,
+          matchValues: source.matchValues,
+        });
+        const element = elements.find((e) => !e.isEsr && e.departments.includes(source.department));
+        if (element) await setRecordSourceElement(ctx.quality, id, element.id, true);
+        recordSources.push({ id, source, months: 0 });
+      }
+    }
+    if (day > 2 && clock.day(day).endsWith("-03")) {
+      const periodStart = `${addDays(clock.day(day), -3).slice(0, 7)}-01`;
+      for (const [index, record] of recordSources.entries()) {
+        // The month the log started in is partial, so the first upload is the next one.
+        if (periodStart.slice(0, 7) <= clock.day(2).slice(0, 7)) continue;
+        record.months += 1;
+        await uploadRecord(
+          ctx[record.source.uploader],
+          record.id,
+          {
+            periodStart,
+            file: demoRecordFile(record.source, periodStart, record.months),
+            phiAttested: true,
+          },
+          mark(at(day, 9 + index / 4)),
+        );
+      }
+    }
 
     // The trend starts with the first assessment: before it there is nothing to show.
     if (day >= fullAssessmentDays[0]!) {

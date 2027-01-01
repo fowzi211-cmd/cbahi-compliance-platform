@@ -40,6 +40,9 @@ export type { ImportIssue, IssueCode } from "./domain/issues";
 export { evidenceTypes, importFormats, limits, programs } from "./domain/import-format";
 export { localized } from "./domain/display";
 export { frameworkFormFields } from "./domain/readers";
+// The CSV reader handles the quirks of spreadsheet exports (`;` delimiters, a byte-order
+// mark); other modules that take CSV uploads read them with it.
+export { CsvSyntaxError, parseCsv } from "./domain/csv";
 export { justificationLimits } from "./domain/applicability";
 export type {
   ApplicabilityElement,

@@ -18,6 +18,8 @@ describe("priorityOf", () => {
     ["documentExpired", "immediate"],
     ["documentReviewDue", "digest"],
     ["documentExpiring", "digest"],
+    ["recordUploadDue", "digest"],
+    ["recordBelowTarget", "immediate"],
   ] as const)("%s → %s", (type, priority) => {
     expect(priorityOf[type]).toBe(priority);
   });
@@ -71,6 +73,16 @@ describe("linkOf and payloads", () => {
   it("links CAPA notices to the finding and document notices to the document", () => {
     expect(linkOf("capaOverdue", { findingId: id })).toBe(`/findings/${id}`);
     expect(linkOf("documentExpired", { documentId: id })).toBe(`/documents/${id}`);
+  });
+
+  it("links record notices to the record source", () => {
+    const period = { periodStart: "2026-11-01", periodEnd: "2026-11-30" };
+    const due = { sourceId: id, nameAr: "سجل", nameEn: null, ...period };
+    expect(payloadSchemas.recordUploadDue.safeParse(due).success).toBe(true);
+    expect(linkOf("recordUploadDue", due)).toBe(`/records/${id}`);
+    const below = { ...due, value: "85%", target: "90%" };
+    expect(payloadSchemas.recordBelowTarget.safeParse(below).success).toBe(true);
+    expect(payloadSchemas.recordBelowTarget.safeParse(due).success).toBe(false);
   });
 
   it("rejects a payload that is missing a field", () => {

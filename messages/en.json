@@ -21,7 +21,8 @@
     "people": "People & access",
     "notifications": "Notifications",
     "requests": "Help requests",
-    "auditLog": "Audit log"
+    "auditLog": "Audit log",
+    "records": "Record sources"
   },
   "shell": {
     "switchLocale": "العربية",
@@ -899,7 +900,12 @@
       "noDocument": "No library document",
       "documentHint": "For evidence of type “Document”. Documents linked to this element come first.",
       "linkedDocument": "{title} (linked to this element)",
-      "documentLabel": "{title}, version {version}"
+      "documentLabel": "{title}, version {version}",
+      "record": "Figure from a record source",
+      "noRecord": "No record figure",
+      "recordHint": "For evidence of type “KPI”. Figures of sources serving this element come first.",
+      "recordLabel": "{source}, {period}: {value}",
+      "periodRange": "{start} – {end}"
     },
     "evidenceKinds": {
       "document": "Document",
@@ -949,7 +955,8 @@
       "elementNotApplicable": "This element was recorded as not applicable to your facility, so it is not scored.",
       "esrLevelNotAllowed": "ESR elements take only “Met” or “Not met”.",
       "evidenceRequired": "This score needs at least one piece of evidence.",
-      "commentRequired": "Say in the comment why the element is not applicable."
+      "commentRequired": "Say in the comment why the element is not applicable.",
+      "recordNotCitable": "That figure is not from one of this facility's record sources."
     }
   },
   "documents": {
@@ -1190,6 +1197,14 @@
       "documentExpired": {
         "title": "Expired: {document}",
         "body": "Version {version} of “{document}” expired on {date} and can no longer be cited as evidence. Upload and approve a new version."
+      },
+      "recordUploadDue": {
+        "title": "{period} log not uploaded: {source}",
+        "body": "The {period} file for “{source}” has not been uploaded yet. Upload it from the source's page so its figure can be cited when scoring."
+      },
+      "recordBelowTarget": {
+        "title": "Below target: {source}",
+        "body": "“{source}” for {period} reads {value} against a target of {target}. Look into why and raise a finding if needed."
       }
     },
     "email": {
@@ -1227,7 +1242,8 @@
       "invalid": "Check the form and try again.",
       "forbidden": "You do not have permission to do that.",
       "rateLimited": "Too many requests in a short time. Try again in a little while."
-    }
+    },
+    "periodRange": "{start} – {end}"
   },
   "tracers": {
     "list": {
@@ -1705,6 +1721,158 @@
       "alreadyAssigned": "This consultant is already assigned to the facility.",
       "notAllowed": "This request has moved on; refresh the page.",
       "kindRequired": "Choose the service you need."
+    }
+  },
+  "records": {
+    "periodRange": "{start} – {end}",
+    "list": {
+      "title": "Record sources",
+      "intro": "Logs your departments already keep, in their own system or spreadsheet. Once a period, the department head uploads the export and the platform reads one figure from it, ready to cite when scoring. Staff keep recording where they always have.",
+      "empty": "No record sources yet.",
+      "elements": "{count, plural, =0 {Serves no elements yet} one {Serves # element} other {Serves # elements}}",
+      "latest": "{period}: <bdi>{value}</bdi>",
+      "noUploads": "Nothing uploaded yet.",
+      "notMapped": "Columns not set up yet.",
+      "target": {
+        "atLeast": "Target: at least <bdi>{target}</bdi>",
+        "atMost": "Target: at most <bdi>{target}</bdi>"
+      },
+      "overdue": "The {period} file is overdue.",
+      "open": "Open",
+      "newTitle": "New record source",
+      "newIntro": "Name the log, say which department keeps it, how often it is reported and how its figure is worked out. You set up its columns from a sample file on its page."
+    },
+    "form": {
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "nameHint": "Enter at least one of the two names.",
+      "department": "Department that keeps the log",
+      "wholeFacility": "Whole facility",
+      "departmentHint": "Its head uploads the file each period. For a facility-wide log, the quality team does.",
+      "frequency": "Reported",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "method": "How the figure is worked out",
+      "methods": {
+        "share": "Percentage of rows",
+        "count": "Number of rows",
+        "average": "Average of a column"
+      },
+      "methodHints": {
+        "share": "For example, the share of devices whose maintenance is marked done.",
+        "count": "For example, how many licences are marked expired.",
+        "average": "For example, the average score of weekly hand-hygiene audits."
+      },
+      "targetDirection": "Target",
+      "atLeast": "At least",
+      "atMost": "At most",
+      "target": "Target value",
+      "targetPercent": "Target (%)",
+      "targetHint": "Optional. A figure that misses it alerts the department head and the quality team.",
+      "create": "Create source",
+      "save": "Save changes",
+      "saved": "Changes saved."
+    },
+    "mapping": {
+      "title": "Columns",
+      "intro": "Upload a sample export from the system or spreadsheet the department uses. Nothing is saved from it; it only shows the columns so you can choose them.",
+      "introRemap": "If the export's columns change, upload a new sample and choose them again.",
+      "sample": "Sample file",
+      "sampleHint": "Excel (.xlsx) or CSV, up to 10 MB. The first row must hold the column names.",
+      "read": "Read columns",
+      "found": "{columns, plural, one {# column} other {# columns}} and {rows, plural, one {# row} other {# rows}} found.",
+      "valueColumn": {
+        "share": "Column that shows whether a row counts",
+        "count": "Column that shows whether a row counts",
+        "average": "Column with the numbers to average"
+      },
+      "dateColumn": "Date column",
+      "noDateColumn": "No date column",
+      "dateHint": "With a date column, only rows dated within the period count. Dates as 2026-11-05 or 05/11/2026 (day first).",
+      "matchLegend": {
+        "share": "Entries that count as done",
+        "count": "Entries to count"
+      },
+      "matchHint": {
+        "share": "Rows with any of these entries count towards the percentage.",
+        "count": "Leave all unticked to count every row."
+      },
+      "noValues": "This column is empty in the sample.",
+      "save": "Save columns",
+      "saved": "Columns saved."
+    },
+    "upload": {
+      "title": "Upload a period's file",
+      "intro": "Export the period from your system or spreadsheet as it is, and upload it here. The file is kept with its figure for the surveyor.",
+      "period": "Period",
+      "file": "File",
+      "fileHint": "Excel (.xlsx) or CSV, up to 10 MB, with the same columns as the sample.",
+      "submit": "Upload",
+      "uploaded": "Uploaded. The figure is {value}, from {rows, plural, one {# row} other {# rows}}.",
+      "belowTarget": "It is below the target, so the department head and the quality team have been told.",
+      "skipped": "{count, plural, one {# row was left out} other {# rows were left out}} for an unreadable date or number.",
+      "missingColumns": "The file does not have the column {columns}. If it was renamed, set up the columns again."
+    },
+    "detail": {
+      "back": "Back to record sources",
+      "notMappedYet": "The columns have not been set up yet, so no file can be uploaded.",
+      "measured": {
+        "share": "The figure is the share of rows whose “{column}” is {values}.",
+        "count": "The figure is the number of rows whose “{column}” is {values}.",
+        "countAll": "The figure is the number of rows.",
+        "average": "The figure is the average of “{column}”."
+      },
+      "uploads": "Uploads",
+      "noUploads": "Nothing uploaded yet.",
+      "period": "Period",
+      "figure": "Figure",
+      "rows": "Rows",
+      "file": "File",
+      "fraction": "({numerator} of {denominator})",
+      "rowsUsed": "{used} of {total} rows in the period",
+      "replaced": "Replaced by a later upload",
+      "elementsTitle": "Elements it is evidence for",
+      "elementsHint": "When one of these elements is scored, this source's latest figures are offered first as evidence.",
+      "noElements": "Not linked to any element yet.",
+      "element": "Element",
+      "chooseElement": "Choose an element",
+      "addElement": "Add",
+      "removeElement": "Remove",
+      "settingsTitle": "Source settings",
+      "archiveTitle": "Stop this source",
+      "archiveHint": "The source leaves the list and no more files are asked for. Its uploads stay on record, and scores that cite them keep them.",
+      "archive": "Stop source"
+    },
+    "badge": {
+      "met": "On target",
+      "notMet": "Below target",
+      "noTarget": "No target"
+    },
+    "errors": {
+      "invalid": "Check the details you entered.",
+      "forbidden": "You are not allowed to do this.",
+      "rateLimited": "Too many requests in a short time. Try again in a little while.",
+      "notFound": "Record source not found.",
+      "nameRequired": "Give the source a name in Arabic or English.",
+      "unknownDepartment": "That department is not in this facility.",
+      "unknownElement": "That element is not in your facility's frameworks.",
+      "invalidTarget": "Enter a target of zero or more (at most 100 for a percentage).",
+      "notMapped": "Set up the columns before uploading.",
+      "unknownColumn": "Choose columns from the sample file, and a date column other than the figure's column.",
+      "matchValuesRequired": "Tick at least one entry that counts.",
+      "patientColumns": "The file has a column about patients, so it was refused. Record sources are about how the facility works: export without patient columns.",
+      "missingColumns": "The file does not have the columns set up for this source.",
+      "noRows": "No row in the file is dated within that period.",
+      "invalidPeriod": "Choose a period from the list.",
+      "periodNotEnded": "That period has not ended yet.",
+      "emptyFile": "The file is empty.",
+      "fileTooLarge": "The file is larger than 10 MB.",
+      "unsupportedFileType": "Use an Excel (.xlsx) or CSV file.",
+      "invalidEncoding": "Save the CSV as “CSV UTF-8” and upload it again.",
+      "unreadableFile": "The file could not be read. Save it again from Excel and retry.",
+      "noHeader": "The file has no header row.",
+      "tooManyRows": "The file has more than 20,000 rows. Export only the period you are reporting.",
+      "phiAttestationRequired": "Confirm that the file holds no patient data."
     }
   }
 }

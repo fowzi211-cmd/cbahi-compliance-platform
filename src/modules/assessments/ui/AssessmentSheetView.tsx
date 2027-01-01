@@ -4,14 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Link, getPathname } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, formatMonth } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { localized } from "@/modules/standards/service";
 import { cn } from "@/lib/utils";
 import type { AssessmentSheet } from "../service";
 import { Localized } from "./Localized";
 import { RemoveEvidenceButton } from "./RemoveEvidenceButton";
-import { ScoreForm, type DocumentOption, type LevelOption } from "./ScoreForm";
+import { ScoreForm, type DocumentOption, type LevelOption, type RecordOption } from "./ScoreForm";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type CitableDocument = {
@@ -19,6 +19,15 @@ export type CitableDocument = {
   version: number;
   titleAr: string | null;
   titleEn: string | null;
+  elementIds: string[];
+};
+export type CitableRecordOption = {
+  id: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  periodStart: string;
+  periodEnd: string;
+  valueText: string;
   elementIds: string[];
 };
 type SheetElement = AssessmentSheet["chapters"][number]["standards"][number]["elements"][number];
@@ -35,16 +44,26 @@ export async function AssessmentSheetView({
   locale,
   sheet,
   documents,
+  records = [],
   saveAction,
   removeEvidenceAction,
 }: {
   locale: Locale;
   sheet: AssessmentSheet;
   documents: CitableDocument[];
+  records?: CitableRecordOption[];
   saveAction: Action;
   removeEvidenceAction: Action;
 }) {
   const t = await getTranslations({ locale, namespace: "assessments" });
+  const recordsFor = (elementId: string): RecordOption[] =>
+    records
+      .map((r) => ({
+        value: r.id,
+        label: recordLabel(t, locale, r),
+        linked: r.elementIds.includes(elementId),
+      }))
+      .sort((a, b) => Number(b.linked) - Number(a.linked));
   const documentsFor = (elementId: string): DocumentOption[] =>
     documents
       .map((d) => ({
@@ -94,6 +113,7 @@ export async function AssessmentSheetView({
                     sheet={sheet}
                     levels={levelsFor(element.isEsr)}
                     documents={documentsFor(element.id)}
+                    records={recordsFor(element.id)}
                     saveAction={saveAction}
                     removeEvidenceAction={removeEvidenceAction}
                     t={t}
@@ -108,6 +128,35 @@ export async function AssessmentSheetView({
   );
 }
 
+type Translator = Awaited<ReturnType<typeof getTranslations<"assessments">>>;
+
+/** "DEMO maintenance log, November 2026: 96%", in the reader's language. */
+function recordLabel(
+  t: Translator,
+  locale: Locale,
+  record: {
+    nameAr: string | null;
+    nameEn: string | null;
+    periodStart: string;
+    periodEnd: string;
+    valueText: string;
+  },
+) {
+  const first = formatMonth(new Date(`${record.periodStart}T12:00:00Z`), locale);
+  const period =
+    record.periodStart.slice(0, 7) === record.periodEnd.slice(0, 7)
+      ? first
+      : t("score.periodRange", {
+          start: first,
+          end: formatMonth(new Date(`${record.periodEnd}T12:00:00Z`), locale),
+        });
+  return t("score.recordLabel", {
+    source: localized(locale, record.nameAr, record.nameEn).text,
+    period,
+    value: record.valueText,
+  });
+}
+
 async function ElementRow({
   locale,
   element,
@@ -115,6 +164,7 @@ async function ElementRow({
   sheet,
   levels,
   documents,
+  records,
   saveAction,
   removeEvidenceAction,
   t,
@@ -125,9 +175,10 @@ async function ElementRow({
   sheet: AssessmentSheet;
   levels: LevelOption[];
   documents: DocumentOption[];
+  records: RecordOption[];
   saveAction: Action;
   removeEvidenceAction: Action;
-  t: Awaited<ReturnType<typeof getTranslations<"assessments">>>;
+  t: Translator;
 }) {
   const tStandards = await getTranslations({ locale, namespace: "standards" });
   const { score } = element;
@@ -201,6 +252,14 @@ async function ElementRow({
                             })}
                           </a>
                         )}
+                        {item.record && (
+                          <Link
+                            href={`/records/${item.record.sourceId}`}
+                            className="text-primary hover:underline"
+                          >
+                            {recordLabel(t, locale, item.record)}
+                          </Link>
+                        )}
                         {item.note && <span dir="auto">{item.note}</span>}
                         {item.url && (
                           <a
@@ -231,6 +290,7 @@ async function ElementRow({
               current={score && { levelCode: score.levelCode, comment: score.comment }}
               isEsr={element.isEsr}
               documents={documents}
+              records={records}
               action={saveAction}
             />
           )}

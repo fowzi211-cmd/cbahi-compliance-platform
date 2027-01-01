@@ -35,6 +35,9 @@ export const exportTables = [
   "committee",
   "committee_element",
   "meeting",
+  "record_source",
+  "record_source_element",
+  "record_upload",
   "compliance_snapshot",
   "notification",
   "notification_preference",
@@ -52,10 +55,22 @@ export const droppedColumns: Partial<Record<ExportTable, readonly string[]>> = {
   invitation: ["token_hash"],
 };
 
+const safeName = (fileName: string) =>
+  fileName.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").slice(0, 150) || "file";
+
 /** Where a stored document version goes in the archive: one folder per document. */
 export function documentFilePath(input: { documentId: string; version: number; fileName: string }) {
-  const safe = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").slice(0, 150) || "file";
-  return `files/${input.documentId}/v${input.version}-${safe}`;
+  return `files/${input.documentId}/v${input.version}-${safeName(input.fileName)}`;
+}
+
+/** Where an uploaded record file goes: one folder per source, named by its period. */
+export function recordFilePath(input: {
+  sourceId: string;
+  periodStart: string;
+  uploadId: string;
+  fileName: string;
+}) {
+  return `records/${input.sourceId}/${input.periodStart}-${input.uploadId}-${safeName(input.fileName)}`;
 }
 
 /** The archive's name: the Riyadh day it was made. */
@@ -70,6 +85,7 @@ export function exportReadme(input: {
   tables: readonly { table: string; rows: number }[];
   people: number;
   files: number;
+  recordFiles: number;
 }) {
   return [
     `Mustamir data export / تصدير بيانات مستمر`,
@@ -83,6 +99,8 @@ export function exportReadme(input: {
     `              أسماء الأشخاص في المنظمة وبريدهم.`,
     `files/        Every stored document version (${input.files}).`,
     `              كل نسخ المستندات المحفوظة.`,
+    `records/      Every uploaded record-source file (${input.recordFiles}).`,
+    `              كل ملفات مصادر السجلات المرفوعة.`,
     ``,
     `Not included / غير مشمول: passwords, sessions, second-factor secrets and invitation tokens.`,
     ``,

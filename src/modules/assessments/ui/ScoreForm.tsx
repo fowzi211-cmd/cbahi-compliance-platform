@@ -10,6 +10,7 @@ import { evidenceKinds, evidenceLimits } from "../domain/assessment";
 
 export type LevelOption = { code: string; label: string; allowed: boolean };
 export type DocumentOption = { value: string; label: string; linked: boolean };
+export type RecordOption = { value: string; label: string; linked: boolean };
 
 /**
  * Scores one element: a level, a comment, and optionally one new piece of evidence saved
@@ -22,6 +23,7 @@ export function ScoreForm({
   current,
   isEsr,
   documents,
+  records = [],
   action,
 }: {
   assessmentId: string;
@@ -31,6 +33,8 @@ export function ScoreForm({
   isEsr: boolean;
   // Approved documents in force, the ones linked to this element first.
   documents: DocumentOption[];
+  // Figures from the facility's record sources, the ones serving this element first.
+  records?: RecordOption[];
   action: (state: FormState, form: FormData) => Promise<FormState>;
 }) {
   const t = useTranslations("assessments");
@@ -113,6 +117,25 @@ export function ScoreForm({
               ))}
             </Select>
             <FieldHint id={`${id}-document-hint`}>{t("score.documentHint")}</FieldHint>
+          </Field>
+        )}
+        {records.length > 0 && (
+          <Field>
+            <Label htmlFor={`${id}-record`}>{t("score.record")}</Label>
+            <Select
+              id={`${id}-record`}
+              name="recordUploadId"
+              defaultValue=""
+              aria-describedby={`${id}-record-hint`}
+            >
+              <option value="">{t("score.noRecord")}</option>
+              {records.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.linked ? t("score.linkedDocument", { title: r.label }) : r.label}
+                </option>
+              ))}
+            </Select>
+            <FieldHint id={`${id}-record-hint`}>{t("score.recordHint")}</FieldHint>
           </Field>
         )}
         <Field>

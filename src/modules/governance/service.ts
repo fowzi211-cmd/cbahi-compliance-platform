@@ -19,7 +19,13 @@ import {
   type AccessContext,
   type Action,
 } from "@/modules/tenancy/service";
-import { documentFilePath, exportFileName, exportReadme, exportTables } from "./domain/export";
+import {
+  documentFilePath,
+  exportFileName,
+  exportReadme,
+  exportTables,
+  recordFilePath,
+} from "./domain/export";
 import * as repo from "./repo";
 
 export { exportTables } from "./domain/export";
@@ -133,7 +139,7 @@ export async function exportTenantData(ctx: AccessContext, now = new Date()) {
   const zip = new JSZip();
   const counts: { table: string; rows: number }[] = [];
   let tenantName = "";
-  const { people, files } = await withTenant(ctx, async (tx) => {
+  const { people, files, recordFiles } = await withTenant(ctx, async (tx) => {
     for (const table of exportTables) {
       const rows = await repo.exportTable(tx, table);
       if (table === "tenant") tenantName = String((rows[0] as { name?: string })?.name ?? "");
@@ -143,11 +149,21 @@ export async function exportTenantData(ctx: AccessContext, now = new Date()) {
     return {
       people: await repo.exportPeople(tx),
       files: await repo.listStoredFiles(tx, ctx.tenantId),
+      recordFiles: await repo.listStoredRecordFiles(tx, ctx.tenantId),
     };
   });
   zip.file("people.json", JSON.stringify(people, null, 2));
   for (const file of files) {
     zip.file(documentFilePath(file), await getObject(file.storageKey));
+  }
+  for (const file of recordFiles) {
+    const path = recordFilePath({
+      sourceId: file.sourceId,
+      periodStart: file.periodStart.toISOString().slice(0, 10),
+      uploadId: file.id,
+      fileName: file.fileName,
+    });
+    zip.file(path, await getObject(file.storageKey));
   }
   zip.file(
     "README.txt",
@@ -157,6 +173,7 @@ export async function exportTenantData(ctx: AccessContext, now = new Date()) {
       tables: counts,
       people: people.length,
       files: files.length,
+      recordFiles: recordFiles.length,
     }),
   );
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
@@ -169,7 +186,7 @@ export async function exportTenantData(ctx: AccessContext, now = new Date()) {
       after: {
         kind: "data_export",
         rows: counts.reduce((sum, c) => sum + c.rows, 0),
-        files: files.length,
+        files: files.length + recordFiles.length,
         bytes: bytes.length,
       },
     }),

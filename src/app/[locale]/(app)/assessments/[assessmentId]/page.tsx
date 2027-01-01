@@ -18,6 +18,7 @@ import {
 } from "@/modules/assessments/ui/AssessmentSheetView";
 import { SubmitAssessmentForm } from "@/modules/assessments/ui/SubmitAssessmentForm";
 import { listCitableVersions } from "@/modules/documents/service";
+import { listCitableRecords } from "@/modules/records/service";
 import { localized } from "@/modules/standards/service";
 import { removeEvidenceAction, saveScoreAction, submitAssessmentAction } from "../actions";
 
@@ -68,6 +69,7 @@ async function AssessmentBody({
     : t("list.wholeFacility");
   const remaining = progress.total - progress.scored;
   const documents = sheet.canScore ? await listCitableVersions(ctx.access, ctx.facilityId) : [];
+  const records = sheet.canScore ? await listCitableRecords(ctx.access, ctx.facilityId) : [];
 
   return (
     <>
@@ -112,6 +114,7 @@ async function AssessmentBody({
         locale={locale}
         sheet={sheet}
         documents={documents}
+        records={records}
         saveAction={saveScoreAction}
         removeEvidenceAction={removeEvidenceAction}
       />

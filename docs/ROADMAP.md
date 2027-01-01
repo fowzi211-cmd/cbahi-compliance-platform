@@ -87,6 +87,12 @@ _DoD:_ header and rate-limit tests pass. The chain-verify command exits 0 on see
 A seed for "Al-Noor Demo Polyclinic" (fictional), with 5 departments, users for every role, and **6 months of back-dated history** (self-assessments, weekly tracers, CAPA items, documents, one consultant mock survey). The trend shows dips and recovery. A Playwright acceptance suite covers brief §11 in Arabic and English. README walkthrough.
 _DoD:_ every item in brief §11 is demonstrated by an automated test, and all tests pass.
 
+## After the MVP
+
+**Record sources (batch 1 of the staff-workload proposal)**
+Departments upload the Excel/CSV export their own system or spreadsheet already produces, once per period. A saved column mapping turns it into one figure (share, count or average) with its target, kept with the file and citable as `kpi` evidence. No vendor API, no re-entry of rows. Later batches: printable templates for paper logs, and a quick re-verify of unchanged elements.
+_DoD:_ rules unit-tested, isolation and integration tests for every repository function, demo tenant has four fictional sources with monthly history.
+
 ## Phase 2 (designed for, not scheduled)
 
-KPI tracking with run charts · staff credentialing (SCFHS, BLS/ACLS) · incident reporting · CBAHI/JCI/MOH crosswalk · anonymous benchmarking (k ≥ 5) · an AI guidance assistant using our own guidance content only · seasonal (Hajj) facilities with time-bounded cycles · SMS and WhatsApp channels · a payment gateway (Moyasar or HyperPay; settings screen done, charging to do) · production deployment in a KSA region.
+KPI run charts (on top of record sources) · staff credentialing (SCFHS, BLS/ACLS) · incident reporting · CBAHI/JCI/MOH crosswalk · anonymous benchmarking (k ≥ 5) · an AI guidance assistant using our own guidance content only · seasonal (Hajj) facilities with time-bounded cycles · SMS and WhatsApp channels · a payment gateway (Moyasar or HyperPay; settings screen done, charging to do) · production deployment in a KSA region.
