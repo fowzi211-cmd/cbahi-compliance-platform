@@ -8,7 +8,7 @@ import type { Locale } from "@/i18n/routing";
 import { requirePlatformAdmin } from "@/lib/session";
 
 // Platform administration: the library every tenant reads, tenants' tiers, consultants and
-// the service-request queue. Separate from the tenant app
+// the service-request queue and payment gateway settings. Separate from the tenant app
 // because the platform admin acts for no facility and has no default access to tenant data.
 export default function PlatformLayout({ children, params }: LayoutProps<"/[locale]/platform">) {
   return (
@@ -53,7 +53,7 @@ async function PlatformFrame({
         aria-label={t("platform.nav.label")}
         className="border-border flex flex-wrap gap-x-5 gap-y-2 border-b px-4 py-3 text-sm"
       >
-        {(["standards", "tenants", "consultants", "requests"] as const).map((key) => (
+        {(["standards", "tenants", "consultants", "requests", "payments"] as const).map((key) => (
           <Link
             key={key}
             href={`/platform/${key}`}

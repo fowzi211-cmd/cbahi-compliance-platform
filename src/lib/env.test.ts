@@ -31,4 +31,13 @@ describe("parseEnv", () => {
   it("lists every missing variable in one error", () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL[\s\S]*S3_ENDPOINT[\s\S]*SMTP_HOST/);
   });
+
+  it("accepts a 32-byte payment secrets key and refuses any other length", () => {
+    const key = Buffer.alloc(32, 7).toString("base64");
+    expect(parseEnv({ ...valid, PAYMENT_SECRETS_KEY: key }).PAYMENT_SECRETS_KEY).toBe(key);
+    expect(parseEnv(valid).PAYMENT_SECRETS_KEY).toBeUndefined();
+    expect(() => parseEnv({ ...valid, PAYMENT_SECRETS_KEY: "c2hvcnQ=" })).toThrow(
+      /PAYMENT_SECRETS_KEY/,
+    );
+  });
 });

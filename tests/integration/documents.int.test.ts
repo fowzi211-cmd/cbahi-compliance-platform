@@ -58,7 +58,11 @@ const codeOf = (promise: Promise<unknown>) =>
           : String(error),
   );
 
-const pdf = (...lines: string[]) => makePdf([...lines, `Fictional ${crypto.randomUUID()}`]);
+// The random tag keeps every file unique. Its digits become letters (g-p), because a UUID can
+// hold a run of ten digits starting with 1 or 2, which the PHI guard rightly reads as a
+// national id and which made these tests fail at random.
+const tag = () => crypto.randomUUID().replace(/\d/g, (d) => String.fromCharCode(103 + Number(d)));
+const pdf = (...lines: string[]) => makePdf([...lines, `Fictional ${tag()}`]);
 const policy = (overrides: Partial<DocumentInput> = {}): DocumentInput => ({
   type: "policy",
   titleAr: "سياسة تجريبية",
