@@ -24,12 +24,17 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const t = await getTranslations("auth");
 
   return (
-    <Card className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold">{t("signIn.title")}</h1>
+    <Card className="flex flex-col gap-6 sm:p-8">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-2xl font-semibold">{t("signIn.title")}</h1>
+        <p className="text-muted-foreground">{t("signIn.intro")}</p>
+      </div>
       <Suspense fallback={<Pending />}>
         <SignInBody locale={locale as Locale} searchParams={searchParams} />
       </Suspense>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground border-border border-t pt-5 text-center text-sm">
+        {t("signIn.invitedHint")}
+        <br />
         {t("signIn.noAccount")}{" "}
         <Link href="/sign-up" className="text-primary font-medium underline">
           {t("signIn.createAccount")}

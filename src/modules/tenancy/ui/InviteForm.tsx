@@ -1,5 +1,6 @@
 "use client";
 
+import { Send, ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -49,6 +50,7 @@ export function InviteForm({
           name="role"
           value={role}
           onChange={(event) => setRole(event.target.value as MembershipRole)}
+          aria-describedby="invite-role-guide"
         >
           {roles.map((r) => (
             <option key={r} value={r}>
@@ -64,6 +66,22 @@ export function InviteForm({
           <option value="en">English</option>
         </Select>
       </Field>
+      {/* What the chosen role can do, from the permission matrix (ARCHITECTURE §5), so the
+          person adding a colleague picks the least access that does the job. */}
+      <div
+        id="invite-role-guide"
+        aria-live="polite"
+        className="bg-muted/60 border-border flex gap-3 rounded-md border p-3 text-sm sm:col-span-2"
+      >
+        <ShieldCheck aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
+        <div className="flex flex-col gap-1">
+          <span className="font-medium">{t(`roles.${role}`)}</span>
+          <span className="text-muted-foreground">{t(`people.roleGuide.${role}`)}</span>
+          {role === "facility_owner" || role === "quality_manager" ? (
+            <span className="text-muted-foreground">{t("people.roleGuide.mfa")}</span>
+          ) : null}
+        </div>
+      </div>
       {role === "department_head" || role === "staff" ? (
         <Field className="sm:col-span-2">
           <Label htmlFor="invite-department">{t("people.invite.department")}</Label>
@@ -90,6 +108,7 @@ export function InviteForm({
       ) : null}
       <div className="sm:col-span-2">
         <Button type="submit" disabled={pending}>
+          <Send aria-hidden className="rtl:-scale-x-100" />
           {t("people.invite.submit")}
         </Button>
       </div>

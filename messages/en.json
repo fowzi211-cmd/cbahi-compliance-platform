@@ -161,7 +161,9 @@
     "fields": {
       "email": "Email",
       "password": "Password",
-      "name": "Full name"
+      "name": "Full name",
+      "showPassword": "Show",
+      "hidePassword": "Hide"
     },
     "errors": {
       "invalidCredentials": "The email or password is incorrect.",
@@ -178,7 +180,9 @@
       "submit": "Sign in",
       "expired": "Your session ended. Sign in again to continue.",
       "noAccount": "New to Mustamir?",
-      "createAccount": "Create an account"
+      "createAccount": "Create an account",
+      "intro": "Sign in to your facility to follow its accreditation readiness.",
+      "invitedHint": "Invited by your facility? Open the link in your email to join."
     },
     "verify": {
       "title": "Two-step verification",
@@ -212,6 +216,17 @@
       "saveBackupCodes": "Save these backup codes somewhere safe. Each one lets you sign in once if you lose your phone.",
       "enterCode": "Enter the 6-digit code from the app",
       "finish": "Turn on two-step verification"
+    },
+    "brand": {
+      "label": "About Mustamir",
+      "headline": "Accreditation-ready every day, not just before the survey.",
+      "lead": "One platform for hospitals and health centres to keep up with accreditation standards continuously.",
+      "points": {
+        "assess": "Continuous self-assessment for every standard and department, with clear scores.",
+        "evidence": "Approved documents and evidence in one place, with reminders before they expire.",
+        "capa": "Corrective actions with an owner and a due date, followed through to closure."
+      },
+      "security": "Each facility's data is isolated, and sensitive roles sign in with a second factor."
     }
   },
   "setup": {
@@ -264,7 +279,7 @@
     "intro": "Invite people to this facility and choose what they can do.",
     "forbidden": "Only the facility owner and the quality manager can manage people.",
     "invite": {
-      "title": "Invite someone",
+      "title": "Add a user",
       "role": "Role",
       "language": "Email language",
       "department": "Department",
@@ -272,10 +287,14 @@
       "noDepartmentsYet": "No departments yet. Department heads need one; departments arrive with facility setup.",
       "departmentHint": "Department heads see and act on their own department only.",
       "submit": "Send invitation",
-      "sent": "Invitation sent."
+      "sent": "Invitation sent.",
+      "intro": "{days, plural, one {We email them an invitation valid for one day.} other {We email them an invitation valid for # days.}} They join after creating an account with the same email."
     },
     "members": {
-      "title": "Members"
+      "title": "Members",
+      "person": "User",
+      "you": "(you)",
+      "wholeFacility": "Whole facility"
     },
     "invitations": {
       "title": "Pending invitations",
@@ -289,6 +308,18 @@
       "invalid": "Check the email and the role.",
       "unknownDepartment": "Choose a department of this facility.",
       "generic": "Something went wrong. Try again."
+    },
+    "stats": {
+      "members": "Members",
+      "pending": "Pending invitations"
+    },
+    "roleGuide": {
+      "facility_owner": "Everything: facility settings, users, subscription, approvals and exporting the organization's data.",
+      "quality_manager": "Runs self-assessment, documents and their approval, corrective actions, committees and the audit log, and adds users other than owners and quality managers.",
+      "department_head": "Scores their department's standards, uploads its documents and manages its corrective actions and tracers. Sees no other department.",
+      "staff": "Uploads documents, runs assigned tracers, closes actions assigned to them and sees their department's dashboard.",
+      "viewer": "Read-only access to readiness dashboards and reports.",
+      "mfa": "This role must sign in with a second factor."
     }
   },
   "email": {
