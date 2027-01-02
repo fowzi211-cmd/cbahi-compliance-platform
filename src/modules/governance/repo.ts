@@ -24,6 +24,15 @@ export function exportPeople(tx: Tx) {
   });
 }
 
+/** Every uploaded record file, to copy it into the archive. */
+export function listStoredRecordFiles(tx: Tx, tenantId: string) {
+  return tx.recordUpload.findMany({
+    where: { tenantId },
+    select: { id: true, sourceId: true, periodStart: true, fileName: true, storageKey: true },
+    orderBy: [{ sourceId: "asc" }, { periodStart: "asc" }, { id: "asc" }],
+  });
+}
+
 /** Every stored document version, to copy its file into the archive. */
 export function listStoredFiles(tx: Tx, tenantId: string) {
   return tx.documentVersion.findMany({

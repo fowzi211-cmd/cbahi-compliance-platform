@@ -31,6 +31,9 @@ describe("evidenceProblem", () => {
     [{ kind: "interview", note: "  ", url: null }, "noteRequired"],
     [{ kind: "record_review", note: null, url: "https://x.example" }, "noteRequired"],
     [{ kind: "kpi", note: "Compliance 96%", url: null }, null],
+    [{ kind: "kpi", note: null, url: null, recordUploadId: "u-1" }, null],
+    [{ kind: "kpi", note: null, url: null }, "noteRequired"],
+    [{ kind: "observation", note: null, url: null, recordUploadId: "u-1" }, "noteRequired"],
   ] as const)("%o → %s", (input, expected) => {
     expect(evidenceProblem(input)).toBe(expected);
   });

@@ -33,6 +33,8 @@ import * as repo from "./repo";
 export { documentTypes, uploadTypes, approvalDecisions } from "./domain/lifecycle";
 export type { DocumentType, VersionState, VersionStatus } from "./domain/lifecycle";
 export { maxUploadBytes } from "./domain/file-type";
+// Other modules that take files (record sources) run the same patient-data scan.
+export { scanForPhi } from "./domain/phi-scan";
 export type { PhiKind } from "./domain/phi-scan";
 
 export type DocumentError =

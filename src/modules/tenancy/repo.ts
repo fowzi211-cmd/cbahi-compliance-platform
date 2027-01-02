@@ -314,9 +314,10 @@ export function listRoleHolders(
   tenantId: string,
   facilityId: string,
   roles: MembershipRole[],
+  departmentId?: string,
 ) {
   return tx.membership.findMany({
-    where: { tenantId, facilityId, role: { in: roles } },
+    where: { tenantId, facilityId, role: { in: roles }, ...(departmentId ? { departmentId } : {}) },
     select: { userId: true },
   });
 }

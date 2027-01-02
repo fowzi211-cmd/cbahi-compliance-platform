@@ -86,6 +86,20 @@ import {
   updateCommittee,
 } from "@/modules/committees/service";
 import {
+  archiveRecordSource,
+  createRecordSource,
+  getRecordSource,
+  getRecordSourceOptions,
+  getUploadDownloadUrl,
+  listCitableRecords,
+  listRecordSources,
+  readSampleColumns,
+  setRecordMapping,
+  setRecordSourceElement,
+  updateRecordSource,
+  uploadRecord,
+} from "@/modules/records/service";
+import {
   exportMockSurveyReport,
   getMockSurvey,
   getSurveyCycle,
@@ -161,6 +175,8 @@ let bCommitteeId: string;
 let bMeetingId: string;
 let bBareMeetingId: string;
 let bRunId: string;
+let bSourceId: string;
+let bUploadId: string;
 let bMockSurvey: Awaited<ReturnType<typeof submitDemoMockSurvey>>;
 
 beforeAll(async () => {
@@ -280,6 +296,32 @@ beforeAll(async () => {
     });
     const bareId = await recordMeeting(t.ctx, committeeId, { heldOn: "2026-02-10" });
     if (t === b) [bCommitteeId, bMeetingId, bBareMeetingId] = [committeeId, meetingId, bareId];
+  }
+
+  // A record source serving an element, with one month uploaded, in each tenant.
+  const recordFile = () => ({
+    name: "pm.csv",
+    bytes: new TextEncoder().encode("Due date,Status\n2026-01-05,Done\n2026-01-20,Pending\n"),
+  });
+  for (const t of [a, b]) {
+    const sourceId = await createRecordSource(t.ctx, t.facility.id, {
+      nameEn: "Isolation log",
+      frequency: "monthly",
+      method: "share",
+    });
+    await setRecordSourceElement(t.ctx, sourceId, bElementId, true);
+    await setRecordMapping(t.ctx, sourceId, {
+      headers: ["Due date", "Status"],
+      valueColumn: "Status",
+      dateColumn: "Due date",
+      matchValues: ["Done"],
+    });
+    const { uploadId } = await uploadRecord(t.ctx, sourceId, {
+      periodStart: "2026-01-01",
+      file: recordFile(),
+      phiAttested: true,
+    });
+    if (t === b) [bSourceId, bUploadId] = [sourceId, uploadId];
   }
 
   // A compliance snapshot in each tenant.
@@ -500,6 +542,66 @@ describe("service layer with a fooled permission check", () => {
     ).rejects.toThrow(/documentNotCitable/);
   });
 
+  it("cannot cite another tenant's record figure in its own score", async () => {
+    const own = await startAssessment(a.ctx, a.facility.id, { frameworkId: sharedFrameworkId });
+    const sheet = (await getAssessmentSheet(a.ctx, own))!;
+    const element = sheet.chapters[0]!.standards[0]!.elements.find((e) => !e.isEsr)!;
+    await expect(
+      saveElementScore(a.ctx, own, element.id, {
+        levelCode: "MET",
+        evidence: { kind: "kpi", recordUploadId: bUploadId },
+      }),
+    ).rejects.toThrow(/recordNotCitable/);
+  });
+
+  it("cannot read, download, upload to or change another tenant's record sources", async () => {
+    expect(await listRecordSources(aForged, b.facility.id)).toEqual({
+      sources: [],
+      canManage: false,
+    });
+    expect(await getRecordSource(aForged, bSourceId)).toBeNull();
+    expect(await getRecordSourceOptions(aForged, b.facility.id)).toBeNull();
+    expect(await listCitableRecords(aForged, b.facility.id)).toEqual([]);
+    expect(await getUploadDownloadUrl(aForged, bUploadId)).toBeNull();
+    const file = {
+      name: "hijack.csv",
+      bytes: new TextEncoder().encode("Due date,Status\n2026-02-05,Done\n"),
+    };
+    for (const attempt of [
+      () =>
+        createRecordSource(aForged, b.facility.id, {
+          nameEn: "Hijack",
+          frequency: "monthly",
+          method: "count",
+        }),
+      () =>
+        updateRecordSource(aForged, bSourceId, {
+          nameEn: "Hijack",
+          frequency: "monthly",
+          method: "count",
+        }),
+      () => setRecordSourceElement(aForged, bSourceId, bElementId, false),
+      () => readSampleColumns(aForged, bSourceId, { file }),
+      () =>
+        setRecordMapping(aForged, bSourceId, {
+          headers: ["Status"],
+          valueColumn: "Status",
+          matchValues: ["Done"],
+        }),
+      () =>
+        uploadRecord(aForged, bSourceId, { periodStart: "2026-02-01", file, phiAttested: true }),
+      () => archiveRecordSource(aForged, bSourceId),
+    ]) {
+      await expect(attempt()).rejects.toThrow();
+    }
+
+    // B's source is untouched.
+    const source = (await getRecordSource(b.ctx, bSourceId))!;
+    expect(source).toMatchObject({ nameEn: "Isolation log", method: "share" });
+    expect(source.elements.map((e) => e.id)).toEqual([bElementId]);
+    expect(source.uploads.map((u) => [u.id, u.valueText])).toEqual([[bUploadId, "50%"]]);
+  });
+
   it("cannot read or change another tenant's corrective actions", async () => {
     expect(await getFinding(aForged, bCapa.findingId)).toBeNull();
     expect(await getFinding(a.ctx, bCapa.findingId)).toBeNull();
@@ -716,6 +818,9 @@ describe("database layer (RLS) on its own", () => {
     committee: "tenant_id",
     committee_element: "tenant_id",
     meeting: "tenant_id",
+    record_source: "tenant_id",
+    record_source_element: "tenant_id",
+    record_upload: "tenant_id",
     compliance_snapshot: "tenant_id",
     consultant_assignment: "tenant_id",
     service_request: "tenant_id",

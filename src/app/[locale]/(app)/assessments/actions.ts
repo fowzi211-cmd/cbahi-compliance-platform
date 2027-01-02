@@ -55,6 +55,7 @@ export async function saveScoreAction(_: FormState, form: FormData): Promise<For
             note: text(form, "evidenceNote"),
             url: text(form, "evidenceUrl"),
             documentVersionId: text(form, "documentVersionId"),
+            recordUploadId: text(form, "recordUploadId"),
           }
         : null,
     });

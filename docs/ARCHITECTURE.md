@@ -54,6 +54,8 @@ src/
     findings/       findings, CAPA items, escalation
     documents/      documents, versions, approvals, review/expiry reminders, PHI guard
     committees/     committees, meetings, minutes ↔ elements
+    records/        record sources: a department's own log, uploaded each period as an
+                    Excel/CSV export and read into one figure that counts as evidence
     surveys/        survey cycle (M5), mock surveys, PDF report
     dashboards/     snapshots, trend queries, readiness overview
     notifications/  notification service + channels (in-app, email; SMS/WhatsApp later)
@@ -328,7 +330,15 @@ erDiagram
 
 - `document.type` gains `report`: a printed mock survey report, filed by the platform rather than uploaded. Its single version is approved on creation (audited as `approve` with `generated: true`), facility-wide, effective on the print day, with no review or expiry date. A report can be read and downloaded by every member but never cited as evidence or linked from the upload form.
 
-**Phase 2 placeholders**: tables designed, not built. `KpiDefinition` / `KpiValue` (monthly) link to elements with evidence type `kpi`. `StaffCredential` (SCFHS licence, BLS/ACLS) with expiry reminders reuses the document reminder job. `Incident`. `Crosswalk(element_a, element_b, relation)`. `SeasonalCycle` (a facility with `active_from`/`active_to` and time-bounded snapshots). The benchmarking view aggregates `ElementStatus` across tenants with k-anonymity (no result for groups smaller than 5 facilities).
+**Record sources** (after M17, `records` module; see §4 for the rules):
+
+- `record_source`: a log a department already keeps outside the platform (a maintenance register, an observation sheet, a pharmacy check list). `facility_id`, optional `department_id`, `name_ar`/`name_en` (at least one, CHECK), `frequency` (`monthly | quarterly`), `method` (`share | count | average`), optional `target` with `target_direction` (`at_least | at_most`; both or neither, CHECK), the saved column mapping (`value_column`, `date_column`, `match_values text[]`), `created_by`, `archived_at`.
+- `record_source_element (source_id, element_id)`: the elements the figure is evidence for.
+- `record_upload`: one period's file and its figure. `period_start`/`period_end`, the method and target **as they were at upload**, `value`, `numerator`, `denominator`, `rows_total`, `skipped` (counts and the first line numbers only), the file (`file_name`, `content_type`, `bytes`, `sha256`, `storage_key`), `phi_attested` (CHECK true), `phi_scan`, `phi_override`, `uploaded_by`, `uploaded_at`. A trigger refuses UPDATE and DELETE: a correction is a newer upload for the same period, and the older one stays on record as replaced.
+- `score_evidence.record_upload_id` cites one upload (kind `kpi` only, CHECK). All three tables are tenant-owned with RLS; files live under `tenants/{tenantId}/facilities/{facilityId}/records/{sourceId}/{uploadId}` and are part of the data export (`records/`).
+- This takes the place of the planned `KpiDefinition` / `KpiValue`: a figure is not typed in, it is read from the facility's own export, and the export is kept behind it.
+
+**Phase 2 placeholders**: tables designed, not built. `StaffCredential` (SCFHS licence, BLS/ACLS) with expiry reminders reuses the document reminder job. `Incident`. `Crosswalk(element_a, element_b, relation)`. `SeasonalCycle` (a facility with `active_from`/`active_to` and time-bounded snapshots). The benchmarking view aggregates `ElementStatus` across tenants with k-anonymity (no result for groups smaller than 5 facilities).
 
 ## 4. Core business rules (pure functions, fully unit-tested)
 
@@ -394,6 +404,17 @@ erDiagram
 - _Service requests._ The facility creates a request (`open`) or accepts an offer, choosing its kind (`offered → open`), dismisses an offer (`offered → dismissed`), and can withdraw an open request until the platform starts it (`open → cancelled`). The platform team starts (`open → in_progress`), completes (`in_progress → done`) or cancels (`open|in_progress → cancelled`), optionally with a note the facility sees. Moves are guarded on the current status, so two people acting at once cannot both win. Every move is audited.
 - _Who._ `service.request` (owner and quality manager, facility-wide) asks and answers. The subscription and assigned consultants are shown to whoever has `subscription.view`. The platform admin manages tiers, the consultant flag (revoking it ends every live assignment) and assignments, and works the request queue; the admin sees tenant and facility names, subscriptions and requests, never compliance data. The admin flag itself stays CLI-only.
 
+**Record sources** (after M17; `records/domain/measure.ts`, `records/read-table.ts`, `records/service.ts`, `records/jobs.ts`, `/records`):
+
+- _Why._ Staff already record most of what a surveyor asks for, in a hospital system, a spreadsheet or a paper register that is later typed up. Asking them to enter the same rows again in the platform doubles their work, and many target facilities run local systems with no known API. So the platform takes the export they can already produce, and no vendor integration is needed.
+- _Mapping._ The quality team uploads a sample file once; only its headers and up to 30 distinct values per column are read and nothing is stored. They choose the value column, an optional date column and, for a share or a count, which entries count (for example «Completed»). Headers are compared trimmed and case-insensitively. A column whose header names a patient, a medical-record number or a date of birth is refused outright.
+- _Figure._ `share` = rows whose value is one of the chosen entries ÷ rows in the period; `count` = such rows (every row when no entries are chosen); `average` = mean of the numeric values. With a date column only rows dated inside the period count; rows with an unreadable date or (for an average) a non-number are skipped and reported with their line numbers. Dates are read as ISO, day-first `DD/MM/YYYY` (Arabic-Indic digits too) or Excel serial numbers. No row in the period is an error, never a figure of 0. Values are kept to 4 decimals; a share target is typed as a percentage.
+- _Upload._ Excel (`.xlsx`, first sheet) or UTF-8 CSV, up to 10 MB, 20,000 rows and 100 columns, type checked from the bytes. Only a period that has ended can be uploaded (Riyadh day). Every upload needs the PHI attestation and its text is scanned like a document (decision 10); a hit stops it until the uploader confirms. A file that lacks a mapped column is refused with the missing names, so a renamed column never yields a wrong figure. The file is kept with its figure, because it is what a surveyor asks to see behind the number. The newest upload for a period is its figure; older ones are shown as replaced.
+- _Target._ A figure below its target (or above it, for an at-most target) sends an immediate `recordBelowTarget` notice to the quality managers and the source department's heads. Changing a source's method or target later does not rewrite figures already uploaded.
+- _Reminders._ From 5 days after a period ends, a source with no upload for it is overdue. The daily `reminders` job sends `recordUploadDue` (digest) to the department's heads, or to the quality managers when the source has no department or the department has no head, once per source and period. Periods before the source was created are never asked for.
+- _Evidence (rule 1)._ In the score form, evidence of kind `kpi` can cite a figure from the last three periods of a source in the same facility; it then needs no note. Figures from sources linked to the element are offered first.
+- _Who._ `record.manage` (owner and quality manager, facility-wide) creates, edits and stops sources, sets the mapping and links elements. `record.upload` adds department heads for their own department's sources; staff do not upload, so each figure has a named, accountable person. Reading follows `dashboard.view` for the source's scope. Downloads are signed URLs (5 minutes) after the same check. Every change and upload is audited; a PHI confirmation also writes `phi_override`.
+
 **Payment gateway settings** (after M17; `payments/domain/gateway.ts`, `payments/service.ts`, `lib/secrets.ts`, `/platform/payments`):
 
 - _Scope._ Settings only: which gateway, which mode, which keys. Nothing is charged yet, and tiers are still set by hand; charging builds on an enabled gateway later (phase 2). Both Saudi gateways named in the roadmap are supported, so the choice can follow whichever merchant account is opened.
@@ -446,6 +467,8 @@ erDiagram
 | Tracer: templates                      | ✓     | ✓           | own dept  | –            | –             | –      |
 | Mock survey: run and lock              | –     | internal    | –         | –            | ✓             | –      |
 | Committees: manage, record meetings    | ✓     | ✓           | –         | –            | –             | –      |
+| Record sources: set up, map columns    | ✓     | ✓           | –         | –            | –             | –      |
+| Record sources: upload a period        | ✓     | ✓           | own dept  | –            | –             | –      |
 | Documents: upload                      | ✓     | ✓           | own dept  | ✓            | –             | –      |
 | Documents: approve                     | ✓     | ✓           | –         | –            | –             | –      |
 | CAPA: create and assign                | ✓     | ✓           | own dept  | –            | ✓ (recommend) | –      |
@@ -499,7 +522,7 @@ The policy lives in one place, `tenancy/domain/policy.ts`, as `can(ctx, action, 
 
 **As built in M10:**
 
-- **Types and priority.** `capaAssigned`, `capaOverdue` and `documentExpired` are immediate. `documentReviewDue` and `documentExpiring` go into the daily digest.
+- **Types and priority.** `capaAssigned`, `capaOverdue` and `documentExpired` are immediate. `documentReviewDue` and `documentExpiring` go into the daily digest. Record sources add `recordBelowTarget` (immediate) and `recordUploadDue` (digest, sent by the `reminders` job).
 - **Email.** Every minute, `deliver` claims pending immediate notices (`FOR UPDATE SKIP LOCKED`) and emails each one, unless the person turned immediate email off (it then waits for the digest) or turned all email off (skipped). At 07:00 Riyadh, `digest` sends each person one email listing all their still-pending notices. A notice already read in the app is not emailed. A send error is retried on later sweeps, up to 3 attempts, then marked `failed`.
 - **Jobs.** `reminders` runs at 06:00 Riyadh: document review and expiry reminders, then CAPA escalation. Each job reads the tenant list through the system role, then works tenant by tenant inside `withTenant`, so RLS still applies. One tenant's error does not stop the others.
 - **Worker.** `pnpm worker` runs pg-boss (schema `pgboss`, created by the migration because the system role cannot create schemas) with its cron schedules (M13 added `snapshots` at 23:50, M14 `signals` at 23:55). `pnpm jobs:run <job>... [--now ISO]` runs jobs once without the queue, for catching up after downtime and for tests with a fake clock.

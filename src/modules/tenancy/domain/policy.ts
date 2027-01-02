@@ -13,6 +13,8 @@ export const actions = [
   "tracer.manage",
   "mockSurvey.run",
   "committee.manage",
+  "record.manage",
+  "record.upload",
   "document.upload",
   "document.approve",
   "capa.create",
@@ -66,6 +68,8 @@ export const policyMatrix: Record<PolicyRole, Partial<Record<Action, Scope>>> = 
     "tracer.run": "facility",
     "tracer.manage": "facility",
     "committee.manage": "facility",
+    "record.manage": "facility",
+    "record.upload": "facility",
     "document.upload": "facility",
     "document.approve": "facility",
     "capa.create": "facility",
@@ -85,6 +89,9 @@ export const policyMatrix: Record<PolicyRole, Partial<Record<Action, Scope>>> = 
     // Internal mock surveys only: a consultant survey must stay independent of the facility.
     "mockSurvey.run": "internalSurvey",
     "committee.manage": "facility",
+    // Record sources decide what counts as evidence, so the quality team sets them up.
+    "record.manage": "facility",
+    "record.upload": "facility",
     "document.upload": "facility",
     "document.approve": "facility",
     "capa.create": "facility",
@@ -96,6 +103,9 @@ export const policyMatrix: Record<PolicyRole, Partial<Record<Action, Scope>>> = 
     "assessment.score": "ownDepartment",
     "tracer.run": "ownDepartment",
     "tracer.manage": "ownDepartment",
+    // The department's own logs, once a period. Staff keep recording where they always
+    // have and never upload: the point of record sources is to add no work for them.
+    "record.upload": "ownDepartment",
     "document.upload": "ownDepartment",
     "capa.create": "ownDepartment",
     "capa.closeOwn": "ownItem",

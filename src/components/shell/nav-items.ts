@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   ClipboardList,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   LifeBuoy,
@@ -23,6 +24,7 @@ export type NavKey =
   | "findings"
   | "documents"
   | "committees"
+  | "records"
   | "requests"
   | "people"
   | "auditLog"
@@ -43,6 +45,7 @@ export const navItems: NavItem[] = [
   { key: "findings", href: "/findings", icon: ListChecks },
   { key: "documents", href: "/documents", icon: FileText },
   { key: "committees", href: "/committees", icon: Users },
+  { key: "records", href: "/records", icon: FileSpreadsheet },
   { key: "requests", href: "/requests", icon: LifeBuoy },
   { key: "people", href: "/people", icon: UserCog },
   { key: "auditLog", href: "/audit", icon: ScrollText },

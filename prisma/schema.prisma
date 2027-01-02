@@ -67,6 +67,9 @@ model Tenant {
   consultantAssignments ConsultantAssignment[]
   serviceRequests       ServiceRequest[]
   surveyReports         SurveyReport[]
+  recordSources         RecordSource[]
+  recordSourceElements  RecordSourceElement[]
+  recordUploads         RecordUpload[]
 
   @@map("tenant")
 }
@@ -121,6 +124,7 @@ model Facility {
   tracerTemplates TracerTemplate[]
   committees      Committee[]
   snapshots       ComplianceSnapshot[]
+  recordSources   RecordSource[]
   consultants     ConsultantAssignment[]
   serviceRequests ServiceRequest[]
 
@@ -150,6 +154,7 @@ model Department {
   assessments     Assessment[]
   documents       Document[]
   tracerTemplates TracerTemplate[]
+  recordSources   RecordSource[]
 
   @@unique([tenantId, id])
   @@index([tenantId, facilityId])
@@ -463,6 +468,7 @@ model Element {
   documents     DocumentElement[]
   sampledIn     AssessmentElement[]
   committees    CommitteeElement[]
+  recordSources RecordSourceElement[]
 
   @@unique([frameworkId, code])
   @@index([standardId])
@@ -687,12 +693,15 @@ model ScoreEvidence {
   url               String?
   // An approved version from the document library (M8); `url` stays for links cited before.
   documentVersionId String?      @map("document_version_id") @db.Uuid
+  // A period's figure from a record source (kind `kpi`); the figure is the note.
+  recordUploadId    String?      @map("record_upload_id") @db.Uuid
   createdBy         String?      @map("created_by") @db.Uuid
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   elementScore    ElementScore     @relation(fields: [tenantId, elementScoreId], references: [tenantId, id], onDelete: Cascade)
   documentVersion DocumentVersion? @relation(fields: [tenantId, documentVersionId], references: [tenantId, id], onDelete: Restrict)
+  recordUpload    RecordUpload?    @relation(fields: [tenantId, recordUploadId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, elementScoreId])
   @@map("score_evidence")
@@ -1359,4 +1368,110 @@ model PaymentGateway {
   updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("payment_gateway")
+}
+
+// --- Record sources (ARCHITECTURE §3.5) ------------------------------------------------------
+
+enum RecordMethod {
+  share
+  count
+  average
+}
+
+enum RecordFrequency {
+  monthly
+  quarterly
+}
+
+enum TargetDirection {
+  at_least
+  at_most
+}
+
+// A log the facility already keeps (maintenance, licences, training) whose periodic export
+// is uploaded and reduced to one figure. The column mapping is set once and reused.
+model RecordSource {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  tenantId        String           @map("tenant_id") @db.Uuid
+  facilityId      String           @map("facility_id") @db.Uuid
+  // The department that keeps the log and uploads it; null for a facility-wide log.
+  departmentId    String?          @map("department_id") @db.Uuid
+  nameAr          String?          @map("name_ar")
+  nameEn          String?          @map("name_en")
+  frequency       RecordFrequency
+  method          RecordMethod
+  // In the figure's own unit: a fraction for a share, rows for a count.
+  target          Decimal?         @db.Decimal(14, 4)
+  targetDirection TargetDirection? @map("target_direction")
+  // Header names as the export writes them; null until the columns are mapped.
+  valueColumn     String?          @map("value_column")
+  dateColumn      String?          @map("date_column")
+  matchValues     String[]         @default([]) @map("match_values")
+  createdBy       String?          @map("created_by") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedAt      DateTime?        @map("archived_at") @db.Timestamptz(6)
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  facility   Facility              @relation(fields: [tenantId, facilityId], references: [tenantId, id], onDelete: Cascade)
+  department Department?           @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  elements   RecordSourceElement[]
+  uploads    RecordUpload[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, facilityId])
+  @@map("record_source")
+}
+
+// The elements a source's figure is evidence for.
+model RecordSourceElement {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  sourceId  String   @map("source_id") @db.Uuid
+  elementId String   @map("element_id") @db.Uuid
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  source  RecordSource @relation(fields: [tenantId, sourceId], references: [tenantId, id], onDelete: Cascade)
+  element Element      @relation(fields: [elementId], references: [id], onDelete: Restrict)
+
+  @@id([sourceId, elementId])
+  @@index([tenantId, sourceId])
+  @@map("record_source_element")
+}
+
+// One uploaded export and the figure read from it. Append-only: a correction is a newer
+// upload for the same period, and the newest one is the period's figure.
+model RecordUpload {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  tenantId        String           @map("tenant_id") @db.Uuid
+  sourceId        String           @map("source_id") @db.Uuid
+  periodStart     DateTime         @map("period_start") @db.Date
+  periodEnd       DateTime         @map("period_end") @db.Date
+  // What the figure was measured with, kept so a later change to the source does not
+  // rewrite what this period showed.
+  method          RecordMethod
+  target          Decimal?         @db.Decimal(14, 4)
+  targetDirection TargetDirection? @map("target_direction")
+  value           Decimal          @db.Decimal(14, 4)
+  numerator       Int?
+  denominator     Int
+  rowsTotal       Int              @map("rows_total")
+  skipped         Json
+  fileName        String           @map("file_name")
+  contentType     String           @map("content_type")
+  bytes           Int
+  sha256          Bytes
+  storageKey      String           @map("storage_key")
+  phiScan         Json             @map("phi_scan")
+  phiOverride     Boolean          @default(false) @map("phi_override")
+  uploadedBy      String?          @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime         @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  source   RecordSource    @relation(fields: [tenantId, sourceId], references: [tenantId, id], onDelete: Cascade)
+  evidence ScoreEvidence[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, sourceId, periodStart])
+  @@map("record_upload")
 }

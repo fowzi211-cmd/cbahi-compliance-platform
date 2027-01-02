@@ -19,6 +19,7 @@ import {
 } from "@/modules/assessments/ui/AssessmentSheetView";
 import { SubmitAssessmentForm } from "@/modules/assessments/ui/SubmitAssessmentForm";
 import { listCitableVersions } from "@/modules/documents/service";
+import { listCitableRecords } from "@/modules/records/service";
 import { localized } from "@/modules/standards/service";
 import { getMockSurvey } from "@/modules/surveys/service";
 import { ExportReportForm } from "@/modules/surveys/ui/ExportReportForm";
@@ -73,6 +74,7 @@ async function MockSurveyBody({
   const frameworkName =
     localized(locale, framework.nameAr, framework.nameEn).text || framework.code;
   const documents = sheet.canScore ? await listCitableVersions(ctx.access, ctx.facilityId) : [];
+  const records = sheet.canScore ? await listCitableRecords(ctx.access, ctx.facilityId) : [];
   const download = (versionId: string) =>
     getPathname({ href: `/documents/versions/${versionId}/download`, locale });
 
@@ -163,6 +165,7 @@ async function MockSurveyBody({
         locale={locale}
         sheet={sheet}
         documents={documents}
+        records={records}
         saveAction={saveScoreAction}
         removeEvidenceAction={removeEvidenceAction}
       />

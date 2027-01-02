@@ -252,6 +252,7 @@ describe("scoring and submitting a department assessment", () => {
       kind: "observation",
       url: null,
       documentVersionId: null,
+      recordUploadId: null,
     });
   });
 

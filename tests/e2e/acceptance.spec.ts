@@ -100,6 +100,25 @@ test.describe("the demo polyclinic", () => {
     await expectAccessible(page);
   });
 
+  test("departments' own logs arrive as monthly figures, not re-typed rows", async ({ page }) => {
+    // The quality team sees every record source of the facility, with its latest figure.
+    await signIn(page, "quality");
+    await page.goto("/ar/records");
+    await expect(page.locator("li[data-source]")).toHaveCount(4);
+    await expectAccessible(page);
+
+    // A department head sees only their own department's log, and can upload its next file.
+    await page.context().clearCookies();
+    await signIn(page, "infectionHead");
+    await page.goto("/ar/records");
+    const sources = page.locator("li[data-source]");
+    await expect(sources).toHaveCount(1);
+    await sources.getByRole("link").first().click();
+    await expect(page.getByTestId("upload-table").locator("tbody tr")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: "رفع", exact: true })).toBeVisible();
+    await expectAccessible(page);
+  });
+
   test("the history is on record: assessments, tracers, actions and documents", async ({
     page,
   }) => {

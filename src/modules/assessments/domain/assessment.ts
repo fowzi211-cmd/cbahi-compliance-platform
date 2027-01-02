@@ -39,13 +39,16 @@ export type EvidenceInput = {
   url: string | null;
   // An approved version from the document library (M8).
   documentVersionId?: string | null;
+  // A period's figure from a record source (kind `kpi`).
+  recordUploadId?: string | null;
 };
 export type EvidenceProblem = "documentRequired" | "invalidUrl" | "noteRequired";
 
 /**
  * A document is cited from the library (an approved version) or, for documents kept
- * elsewhere, by a web link. Every other kind is a note of what was seen, heard or counted,
- * so it needs the note.
+ * elsewhere, by a web link. A KPI may cite a record source's figure, which speaks for
+ * itself. Every other kind is a note of what was seen, heard or counted, so it needs the
+ * note.
  */
 export function evidenceProblem(input: EvidenceInput): EvidenceProblem | null {
   if (input.kind === "document") {
@@ -54,6 +57,7 @@ export function evidenceProblem(input: EvidenceInput): EvidenceProblem | null {
     if (!isWebLink(input.url)) return "invalidUrl";
     return null;
   }
+  if (input.kind === "kpi" && input.recordUploadId) return null;
   return (input.note ?? "").trim() ? null : "noteRequired";
 }
 

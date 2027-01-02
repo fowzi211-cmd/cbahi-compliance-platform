@@ -490,8 +490,10 @@ export async function listRoleHolders(
   ctx: TenantContext,
   facilityId: string,
   roles: MembershipRole[],
+  // Only memberships narrowed to this department (for department heads of one department).
+  departmentId?: string,
 ): Promise<string[]> {
-  const rows = await repo.listRoleHolders(tx, ctx.tenantId, facilityId, roles);
+  const rows = await repo.listRoleHolders(tx, ctx.tenantId, facilityId, roles, departmentId);
   return [...new Set(rows.map((row) => row.userId))];
 }
 

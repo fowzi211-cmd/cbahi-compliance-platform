@@ -33,6 +33,8 @@ const matrix: Record<Action, [Cell, Cell, Cell, Cell, Cell, Cell]> = {
   "tracer.manage": ["yes", "yes", "ownDept", "no", "no", "no"],
   "mockSurvey.run": ["no", "internal", "no", "no", "consultant", "no"],
   "committee.manage": ["yes", "yes", "no", "no", "no", "no"],
+  "record.manage": ["yes", "yes", "no", "no", "no", "no"],
+  "record.upload": ["yes", "yes", "ownDept", "no", "no", "no"],
   "document.upload": ["yes", "yes", "ownDept", "yes", "no", "no"],
   "document.approve": ["yes", "yes", "no", "no", "no", "no"],
   "capa.create": ["yes", "yes", "ownDept", "no", "no", "no"],

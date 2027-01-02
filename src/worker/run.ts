@@ -3,6 +3,7 @@ import { runStruggleSignals } from "@/modules/subscriptions/jobs";
 import { runDocumentReminders } from "@/modules/documents/jobs";
 import { runCapaEscalation } from "@/modules/findings/jobs";
 import { deliverImmediate, sendDigests } from "@/modules/notifications/jobs";
+import { runRecordReminders } from "@/modules/records/jobs";
 import { listTenantIds } from "@/modules/tenancy/service";
 
 // The jobs, each visiting every tenant in its own tenant transaction (RLS applies). Only the
@@ -13,10 +14,11 @@ export const jobNames = ["reminders", "deliver", "digest", "snapshots", "signals
 export type JobName = (typeof jobNames)[number];
 
 const perTenant: Record<JobName, (tenantId: string, now: Date) => Promise<unknown>> = {
-  // Daily: document reminders and CAPA escalation create notices.
+  // Daily: document reminders, CAPA escalation and overdue record files create notices.
   reminders: async (tenantId, now) => ({
     documents: await runDocumentReminders(tenantId, now),
     capa: await runCapaEscalation(tenantId, now),
+    records: await runRecordReminders(tenantId, now),
   }),
   // Every minute: urgent notices go out by email.
   deliver: deliverImmediate,
