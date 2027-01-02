@@ -1378,6 +1378,21 @@ enum RecordMethod {
   average
 }
 
+// How a period reaches the platform: an export or the platform's template (file), or the
+// department's paper log, summed up by hand with an optional photo of the page (paper).
+enum RecordInput {
+  file
+  paper
+}
+
+// What one upload is: a file read row by row, a photo of the paper page with the two
+// figures typed from it, or the two figures alone.
+enum RecordEntry {
+  file
+  photo
+  manual
+}
+
 enum RecordFrequency {
   monthly
   quarterly
@@ -1407,6 +1422,9 @@ model RecordSource {
   valueColumn     String?          @map("value_column")
   dateColumn      String?          @map("date_column")
   matchValues     String[]         @default([]) @map("match_values")
+  // Every entry the value column may hold (counted or not), for the template's drop-down.
+  valueOptions    String[]         @default([]) @map("value_options")
+  input           RecordInput      @default(file)
   createdBy       String?          @map("created_by") @db.Uuid
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   archivedAt      DateTime?        @map("archived_at") @db.Timestamptz(6)
@@ -1457,12 +1475,14 @@ model RecordUpload {
   denominator     Int
   rowsTotal       Int              @map("rows_total")
   skipped         Json
-  fileName        String           @map("file_name")
-  contentType     String           @map("content_type")
-  bytes           Int
-  sha256          Bytes
-  storageKey      String           @map("storage_key")
-  phiScan         Json             @map("phi_scan")
+  entry           RecordEntry      @default(file)
+  // The file behind the figure; none for figures typed in without a photo.
+  fileName        String?          @map("file_name")
+  contentType     String?          @map("content_type")
+  bytes           Int?
+  sha256          Bytes?
+  storageKey      String?          @map("storage_key")
+  phiScan         Json?            @map("phi_scan")
   phiOverride     Boolean          @default(false) @map("phi_override")
   uploadedBy      String?          @map("uploaded_by") @db.Uuid
   uploadedAt      DateTime         @default(now()) @map("uploaded_at") @db.Timestamptz(6)

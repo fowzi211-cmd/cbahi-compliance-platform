@@ -104,8 +104,19 @@ test.describe("the demo polyclinic", () => {
     // The quality team sees every record source of the facility, with its latest figure.
     await signIn(page, "quality");
     await page.goto("/ar/records");
-    await expect(page.locator("li[data-source]")).toHaveCount(4);
+    await expect(page.locator("li[data-source]")).toHaveCount(5);
     await expectAccessible(page);
+
+    // The pharmacy's shelf checks read the platform's own template, offered for download.
+    await page
+      .locator("li[data-source]")
+      .filter({ hasText: "منتهية الصلاحية" })
+      .getByRole("link")
+      .click();
+    const template = await page.request.get(
+      (await page.getByTestId("template-download").getAttribute("href"))!,
+    );
+    expect(template.headers()["content-type"]).toContain("spreadsheetml");
 
     // A department head sees only their own department's log, and can upload its next file.
     await page.context().clearCookies();
@@ -116,6 +127,29 @@ test.describe("the demo polyclinic", () => {
     await sources.getByRole("link").first().click();
     await expect(page.getByTestId("upload-table").locator("tbody tr")).toHaveCount(4);
     await expect(page.getByRole("button", { name: "رفع", exact: true })).toBeVisible();
+    await expectAccessible(page);
+
+    // A department on paper enters two figures a month, most months with a photo of the page.
+    await page.context().clearCookies();
+    await signIn(page, "nursingHead");
+    await page.goto("/ar/records");
+    await page.locator("li[data-source]").filter({ hasText: "الورقي" }).getByRole("link").click();
+    await expect(page.getByTestId("record-paper")).toBeVisible();
+    const rows = page.getByTestId("upload-table").locator("tbody tr");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.filter({ hasText: "أُدخل يدويًا بلا صورة" })).toHaveCount(1);
+    await expectAccessible(page);
+  });
+
+  test("a tracer run prints as a paper form whose code opens the run", async ({ page }) => {
+    await signIn(page, "quality");
+    await page.goto("/ar/tracers");
+    const runs = page.getByTestId("tracer-runs").locator("li[data-run]");
+    const runId = await runs.first().getAttribute("data-run");
+    await page.goto(`/ar/tracers/runs/${runId}/print`);
+    const paper = page.getByTestId("tracer-paper");
+    await expect(paper.locator("li[data-element]").first()).toBeVisible();
+    await expect(paper.getByRole("img", { name: /رمز QR/ })).toBeVisible();
     await expectAccessible(page);
   });
 

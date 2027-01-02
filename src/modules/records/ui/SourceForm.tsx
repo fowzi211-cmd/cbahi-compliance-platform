@@ -17,6 +17,7 @@ export type SourceFormValues = {
   method: string;
   target: string;
   targetDirection: string;
+  input: string;
 };
 
 /** A new record source, or the settings of an existing one (`sourceId` and `initial`). */
@@ -37,6 +38,7 @@ export function SourceForm({
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleState);
   const [method, setMethod] = useState(initial?.method ?? "share");
+  const [input, setInput] = useState(initial?.input ?? "file");
   const id = sourceId ? `source-${sourceId}` : "source-new";
 
   return (
@@ -110,6 +112,23 @@ export function SourceForm({
           </Select>
         </Field>
       </div>
+      <Field>
+        <Label htmlFor={`${id}-input`}>{t("input")}</Label>
+        <Select
+          id={`${id}-input`}
+          name="input"
+          required
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          aria-describedby={`${id}-input-hint`}
+        >
+          <option value="file">{t("inputs.file")}</option>
+          <option value="paper">{t("inputs.paper")}</option>
+        </Select>
+        <FieldHint id={`${id}-input-hint`}>
+          {t(`inputHints.${input as "file" | "paper"}`)}
+        </FieldHint>
+      </Field>
       <Field>
         <Label htmlFor={`${id}-method`}>{t("method")}</Label>
         <Select

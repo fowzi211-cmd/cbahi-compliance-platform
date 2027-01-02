@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
 import type { RecordFrequency, RecordMethod } from "./domain/measure";
+import type { RecordEntry, RecordInput } from "./domain/paper";
 
 // Tenant-owned; every query runs inside withTenant() and still names the tenant.
 
@@ -19,6 +20,7 @@ const uploadSelect = {
   denominator: true,
   rowsTotal: true,
   skipped: true,
+  entry: true,
   fileName: true,
   bytes: true,
   phiOverride: true,
@@ -39,6 +41,8 @@ const sourceSelect = {
   valueColumn: true,
   dateColumn: true,
   matchValues: true,
+  valueOptions: true,
+  input: true,
   createdAt: true,
   archivedAt: true,
   department: { select: { id: true, nameAr: true, nameEn: true } },
@@ -70,6 +74,7 @@ type SourceFields = {
   method: RecordMethod;
   target: number | null;
   targetDirection: DbDirection | null;
+  input: RecordInput;
 };
 
 export function insertSource(
@@ -88,7 +93,12 @@ export function setMapping(
   tx: Tx,
   tenantId: string,
   id: string,
-  data: { valueColumn: string; dateColumn: string | null; matchValues: string[] },
+  data: {
+    valueColumn: string;
+    dateColumn: string | null;
+    matchValues: string[];
+    valueOptions: string[];
+  },
 ) {
   return tx.recordSource.updateMany({ where: { tenantId, id, archivedAt: null }, data });
 }
@@ -155,19 +165,28 @@ export function insertUpload(
     denominator: number;
     rowsTotal: number;
     skipped: Prisma.InputJsonValue;
-    fileName: string;
-    contentType: string;
-    bytes: number;
-    sha256: Uint8Array;
-    storageKey: string;
-    phiScan: Prisma.InputJsonValue;
+    entry: RecordEntry;
+    // Null for a figure typed in without a photo.
+    file: {
+      fileName: string;
+      contentType: string;
+      bytes: number;
+      sha256: Uint8Array;
+      storageKey: string;
+      phiScan: Prisma.InputJsonValue;
+    } | null;
     phiOverride: boolean;
     uploadedBy: string;
     uploadedAt: Date;
   },
 ) {
+  const { file, ...row } = data;
   return tx.recordUpload.create({
-    data: { tenantId, ...data, sha256: Buffer.from(data.sha256) },
+    data: {
+      tenantId,
+      ...row,
+      ...(file ? { ...file, sha256: Buffer.from(file.sha256) } : {}),
+    },
     select: { id: true },
   });
 }
@@ -184,7 +203,12 @@ export function listUploadedPeriods(tx: Tx, tenantId: string) {
 /** Every active, mapped source of the tenant, for the reminder job. */
 export function listActiveSources(tx: Tx, tenantId: string) {
   return tx.recordSource.findMany({
-    where: { tenantId, archivedAt: null, valueColumn: { not: null } },
+    // A file source is asked for once its columns are mapped; a paper source from the start.
+    where: {
+      tenantId,
+      archivedAt: null,
+      OR: [{ valueColumn: { not: null } }, { input: "paper" }],
+    },
     select: {
       id: true,
       facilityId: true,

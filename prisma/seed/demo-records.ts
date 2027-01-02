@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
+import { templateHeaders } from "@/modules/records/service";
 
 // Fictional logs for the demo tenant's record sources: the kind of export a small facility's
 // local systems produce (a maintenance register, an observation sheet, a clinic queue, a
 // pharmacy check list). Every row is made up and names no patient and no person; the values
 // are drawn from a fixed hash so the seed tells the same story on every run.
 
-type DemoDepartment = "administration" | "infection_control" | "outpatient" | "pharmacy";
-type Uploader = "quality" | "infectionHead" | "pharmacyHead";
+type DemoDepartment =
+  "administration" | "infection_control" | "outpatient" | "pharmacy" | "nursing";
+type Uploader = "quality" | "infectionHead" | "pharmacyHead" | "nursingHead";
 
 export type DemoRecordSource = {
   key: string;
@@ -17,6 +19,12 @@ export type DemoRecordSource = {
   target: number;
   targetDirection: "atLeast" | "atMost";
   uploader: Uploader;
+  /**
+   * How the columns are set: from a sample of the system's export, or the platform's
+   * template with its entries (`matchValues` first, then `otherValues`).
+   */
+  setup: "sample" | "template";
+  otherValues?: string[];
   headers: string[];
   valueColumn: string;
   dateColumn: string;
@@ -44,6 +52,7 @@ export const demoRecordSources: DemoRecordSource[] = [
     target: 95,
     targetDirection: "atLeast",
     uploader: "quality",
+    setup: "sample",
     headers: ["Work order", "Equipment", "Due date", "Status"],
     valueColumn: "Status",
     dateColumn: "Due date",
@@ -65,6 +74,7 @@ export const demoRecordSources: DemoRecordSource[] = [
     target: 90,
     targetDirection: "atLeast",
     uploader: "infectionHead",
+    setup: "sample",
     headers: ["التاريخ", "الوحدة", "الفئة", "النتيجة"],
     valueColumn: "النتيجة",
     dateColumn: "التاريخ",
@@ -88,6 +98,7 @@ export const demoRecordSources: DemoRecordSource[] = [
     target: 30,
     targetDirection: "atMost",
     uploader: "quality",
+    setup: "sample",
     headers: ["Visit date", "Clinic", "Wait (min)"],
     valueColumn: "Wait (min)",
     dateColumn: "Visit date",
@@ -109,18 +120,47 @@ export const demoRecordSources: DemoRecordSource[] = [
     target: 0,
     targetDirection: "atMost",
     uploader: "pharmacyHead",
-    headers: ["Check date", "Shelf", "Result"],
-    valueColumn: "Result",
-    dateColumn: "Check date",
-    matchValues: ["Expired"],
+    // The pharmacy has no system for its shelf checks, so it fills the platform's template.
+    setup: "template",
+    headers: [templateHeaders.date, templateHeaders.result, templateHeaders.note],
+    valueColumn: templateHeaders.result,
+    dateColumn: templateHeaders.date,
+    matchValues: ["منتهي الصلاحية"],
+    otherValues: ["سليم"],
     rowsPerMonth: 30,
     row: (day, n) => [
       day,
+      draw("exp", day, n) < 0.02 ? "منتهي الصلاحية" : "سليم",
       `DEMO-SHELF-${String.fromCharCode(65 + (n % 6))}`,
-      draw("exp", day, n) < 0.02 ? "Expired" : "OK",
     ],
   },
 ];
+
+/**
+ * A paper log: the nursing fridge-temperature sheet, read twice a day and signed. Its head
+ * counts the readings in range each month and, most months, photographs the signed page.
+ */
+export const demoPaperSource = {
+  nameAr: "سجل حرارة ثلاجة الأدوية الورقي (تجريبي)",
+  nameEn: "Medicine fridge temperature sheet, paper (demo)",
+  department: "nursing" as const,
+  target: 95,
+  /** The month's figures: readings in range out of readings taken, and whether a photo. */
+  month(periodStart: string, month: number) {
+    const days = daysOf(periodStart).length;
+    const taken = 2 * days - Math.floor(draw("fridge-missed", periodStart) * 3);
+    const out = Math.floor(draw("fridge-out", periodStart) * (month === 3 ? 8 : 3));
+    return { numerator: taken - out, denominator: taken, photo: month !== 2 };
+  },
+};
+
+// A tiny PNG standing in for the photo of the signed page (a real one is a phone picture).
+export const demoPagePhoto = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
 
 /** Days of the month that starts on `periodStart` ("YYYY-MM-01"). */
 function daysOf(periodStart: string) {

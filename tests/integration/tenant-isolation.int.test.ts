@@ -88,14 +88,17 @@ import {
 import {
   archiveRecordSource,
   createRecordSource,
+  enterPaperFigure,
   getRecordSource,
   getRecordSourceOptions,
+  getRecordTemplate,
   getUploadDownloadUrl,
   listCitableRecords,
   listRecordSources,
   readSampleColumns,
   setRecordMapping,
   setRecordSourceElement,
+  setTemplateMapping,
   updateRecordSource,
   uploadRecord,
 } from "@/modules/records/service";
@@ -590,6 +593,20 @@ describe("service layer with a fooled permission check", () => {
         }),
       () =>
         uploadRecord(aForged, bSourceId, { periodStart: "2026-02-01", file, phiAttested: true }),
+      () =>
+        enterPaperFigure(aForged, bSourceId, {
+          periodStart: "2026-02-01",
+          numerator: 1,
+          denominator: 2,
+        }),
+      () =>
+        setTemplateMapping(aForged, bSourceId, { options: ["Done", "No"], matchValues: ["Done"] }),
+      () =>
+        getRecordTemplate(aForged, bSourceId, () => ({
+          sheet: "Log",
+          instructionsSheet: "Read me",
+          instructions: [],
+        })),
       () => archiveRecordSource(aForged, bSourceId),
     ]) {
       await expect(attempt()).rejects.toThrow();

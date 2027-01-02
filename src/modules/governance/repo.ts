@@ -26,11 +26,18 @@ export function exportPeople(tx: Tx) {
 
 /** Every uploaded record file, to copy it into the archive. */
 export function listStoredRecordFiles(tx: Tx, tenantId: string) {
-  return tx.recordUpload.findMany({
-    where: { tenantId },
-    select: { id: true, sourceId: true, periodStart: true, fileName: true, storageKey: true },
-    orderBy: [{ sourceId: "asc" }, { periodStart: "asc" }, { id: "asc" }],
-  });
+  // Figures typed in by hand have no file.
+  return tx.recordUpload
+    .findMany({
+      where: { tenantId, storageKey: { not: null } },
+      select: { id: true, sourceId: true, periodStart: true, fileName: true, storageKey: true },
+      orderBy: [{ sourceId: "asc" }, { periodStart: "asc" }, { id: "asc" }],
+    })
+    .then((rows) =>
+      rows.flatMap(({ fileName, storageKey, ...row }) =>
+        fileName && storageKey ? [{ ...row, fileName, storageKey }] : [],
+      ),
+    );
 }
 
 /** Every stored document version, to copy its file into the archive. */
