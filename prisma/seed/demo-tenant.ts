@@ -44,11 +44,13 @@ import {
 import { createTemplate, startRun } from "@/modules/tracers/service";
 import {
   createRecordSource,
+  enterPaperFigure,
   setRecordMapping,
   setRecordSourceElement,
+  setTemplateMapping,
   uploadRecord,
 } from "@/modules/records/service";
-import { demoRecordFile, demoRecordSources } from "./demo-records";
+import { demoPagePhoto, demoPaperSource, demoRecordFile, demoRecordSources } from "./demo-records";
 
 // The M17 demo tenant: «مستوصف النور التجريبي» (Al-Noor Demo Polyclinic), a fictional
 // polyclinic with six months of history, scored against the fictional DEMO-AMB edition.
@@ -519,6 +521,8 @@ export async function seedDemoTenant(): Promise<"created" | "exists" | "skipped"
     source: (typeof demoRecordSources)[number];
     months: number;
   }[] = [];
+  let paperSourceId: string | null = null;
+  let paperMonths = 0;
 
   for (let day = 0; day < HISTORY_DAYS; day++) {
     if (day === 1) {
@@ -685,15 +689,43 @@ export async function seedDemoTenant(): Promise<"created" | "exists" | "skipped"
           },
           when,
         );
-        await setRecordMapping(ctx.quality, id, {
-          headers: source.headers,
-          valueColumn: source.valueColumn,
-          dateColumn: source.dateColumn,
-          matchValues: source.matchValues,
-        });
+        if (source.setup === "template") {
+          await setTemplateMapping(ctx.quality, id, {
+            options: [...source.matchValues, ...(source.otherValues ?? [])],
+            matchValues: source.matchValues,
+          });
+        } else {
+          await setRecordMapping(ctx.quality, id, {
+            headers: source.headers,
+            valueColumn: source.valueColumn,
+            dateColumn: source.dateColumn,
+            matchValues: source.matchValues,
+          });
+        }
         const element = elements.find((e) => !e.isEsr && e.departments.includes(source.department));
         if (element) await setRecordSourceElement(ctx.quality, id, element.id, true);
         recordSources.push({ id, source, months: 0 });
+      }
+      paperSourceId = await createRecordSource(
+        ctx.quality,
+        facilityId,
+        {
+          nameAr: demoPaperSource.nameAr,
+          nameEn: demoPaperSource.nameEn,
+          departmentId: departmentIds[demoPaperSource.department],
+          frequency: "monthly",
+          method: "share",
+          target: demoPaperSource.target,
+          targetDirection: "atLeast",
+          input: "paper",
+        },
+        when,
+      );
+      const fridgeElement = elements.find(
+        (e) => !e.isEsr && e.departments.includes(demoPaperSource.department),
+      );
+      if (fridgeElement) {
+        await setRecordSourceElement(ctx.quality, paperSourceId, fridgeElement.id, true);
       }
     }
     if (day > 2 && clock.day(day).endsWith("-03")) {
@@ -711,6 +743,30 @@ export async function seedDemoTenant(): Promise<"created" | "exists" | "skipped"
             phiAttested: true,
           },
           mark(at(day, 9 + index / 4)),
+        );
+      }
+      // The nursing head counts the month's fridge readings and photographs the signed page.
+      if (paperSourceId && periodStart.slice(0, 7) > clock.day(2).slice(0, 7)) {
+        paperMonths += 1;
+        const figures = demoPaperSource.month(periodStart, paperMonths);
+        await enterPaperFigure(
+          ctx.nursingHead,
+          paperSourceId,
+          {
+            periodStart,
+            numerator: figures.numerator,
+            denominator: figures.denominator,
+            ...(figures.photo
+              ? {
+                  photo: {
+                    name: `fridge-sheet-${periodStart.slice(0, 7)}.png`,
+                    bytes: demoPagePhoto,
+                  },
+                  phiAttested: true,
+                }
+              : {}),
+          },
+          mark(at(day, 11)),
         );
       }
     }

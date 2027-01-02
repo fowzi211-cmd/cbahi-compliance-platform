@@ -7,7 +7,13 @@ import { DomainError, ForbiddenError } from "@/lib/errors";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { deleteObject, putObject, signedDownloadUrl, storageKey } from "@/lib/storage";
 import { recordAudit } from "@/modules/audit/service";
-import { PhiDetectedError, scanForPhi } from "@/modules/documents/service";
+import {
+  detectFileKind,
+  documentContentTypes,
+  PhiDetectedError,
+  scanForPhi,
+  type PhiHit,
+} from "@/modules/documents/service";
 import { notify } from "@/modules/notifications/service";
 import { getFacilityElement, listFacilityElements } from "@/modules/standards/service";
 import {
@@ -33,11 +39,26 @@ import {
   recordMethods,
   targetDirections,
   targetFromInput,
+  type Measurement,
   type RecordMethod,
   type Target,
   type TargetDirection,
 } from "./domain/measure";
-import { readRecordTable, recordContentTypes, tableText, type ReadProblem } from "./read-table";
+import {
+  paperFigure,
+  recordInputs,
+  templateMapping,
+  type RecordEntry,
+  type RecordInput,
+} from "./domain/paper";
+import {
+  maxRecordFileBytes,
+  readRecordTable,
+  recordContentTypes,
+  tableText,
+  type ReadProblem,
+} from "./read-table";
+import { buildRecordTemplate, type TemplateText } from "./template-file";
 import * as repo from "./repo";
 
 export {
@@ -49,6 +70,9 @@ export {
   figureText,
 } from "./domain/measure";
 export type { RecordFrequency, RecordMethod, TargetDirection } from "./domain/measure";
+export { recordInputs, templateHeaders } from "./domain/paper";
+export type { RecordEntry, RecordInput } from "./domain/paper";
+export type { TemplateText } from "./template-file";
 export { maxRecordFileBytes } from "./read-table";
 
 export type RecordError =
@@ -66,7 +90,11 @@ export type RecordError =
   | "noRows"
   | "invalidPeriod"
   | "periodNotEnded"
-  | "phiAttestationRequired";
+  | "phiAttestationRequired"
+  | "wrongInput"
+  | "invalidFigures"
+  | "optionsRequired"
+  | "unknownMatchValue";
 
 // Calendar days travel as "YYYY-MM-DD" and are stored in DATE columns (midnight UTC).
 const toDay = (value: Date) => value.toISOString().slice(0, 10);
@@ -121,6 +149,7 @@ function uploadView(upload: UploadRow) {
     target,
     targetText: target ? figureText(upload.method, target.value) : null,
     met: meetsTarget(value, target),
+    entry: upload.entry as RecordEntry,
     fileName: upload.fileName,
     phiOverride: upload.phiOverride,
     uploadedBy: upload.uploadedBy,
@@ -153,8 +182,10 @@ function sourceView(ctx: AccessContext, source: SourceRow, uploads: UploadRow[],
     nameEn: source.nameEn,
     frequency: source.frequency,
     method: source.method as RecordMethod,
+    input: source.input as RecordInput,
     target,
     targetText: target ? figureText(source.method, target.value) : null,
+    valueOptions: source.valueOptions,
     mapping: source.valueColumn
       ? {
           valueColumn: source.valueColumn,
@@ -164,16 +195,17 @@ function sourceView(ctx: AccessContext, source: SourceRow, uploads: UploadRow[],
       : null,
     elements: source.elements.map((e) => e.element),
     latest: periods[0] ? uploadView(periods[0]) : null,
-    overdue: source.valueColumn
-      ? overduePeriod(
-          {
-            frequency: source.frequency,
-            createdOn: toRiyadhDay(source.createdAt),
-            uploadedStarts: periods.map((u) => toDay(u.periodStart)),
-          },
-          today,
-        )
-      : null,
+    overdue:
+      source.valueColumn || source.input === "paper"
+        ? overduePeriod(
+            {
+              frequency: source.frequency,
+              createdOn: toRiyadhDay(source.createdAt),
+              uploadedStarts: periods.map((u) => toDay(u.periodStart)),
+            },
+            today,
+          )
+        : null,
     canManage: canManage(ctx, source.facilityId),
     canUpload: allowed(ctx, "record.upload", scopeOf(source)),
   };
@@ -250,6 +282,7 @@ export async function getUploadDownloadUrl(ctx: AccessContext, uploadId: string)
   if (!z.uuid().safeParse(uploadId).success) return null;
   const upload = await withTenant(ctx, (tx) => repo.findUpload(tx, ctx.tenantId, uploadId));
   if (!upload || !canRead(ctx, upload.source)) return null;
+  if (!upload.storageKey || !upload.fileName || !upload.contentType) return null;
   await consumeRateLimit("download", ctx.userId);
   return signedDownloadUrl(upload.storageKey, upload.fileName, upload.contentType);
 }
@@ -278,6 +311,7 @@ const sourceInput = z.object({
     .nullish()
     .transform((value) => (value === "" || value === null || value === undefined ? null : value)),
   targetDirection: z.enum(targetDirections).default("atLeast"),
+  input: z.enum(recordInputs).default("file"),
 });
 export type RecordSourceInput = z.input<typeof sourceInput>;
 
@@ -303,6 +337,7 @@ async function parseSource(ctx: AccessContext, facilityId: string, input: Record
     method: data.method,
     target,
     targetDirection: target === null ? null : toDbDirection(data.targetDirection),
+    input: data.input,
   };
 }
 
@@ -359,6 +394,7 @@ export async function updateRecordSource(
         method: source.method,
         target: source.target?.toNumber() ?? null,
         targetDirection: source.targetDirection,
+        input: source.input,
       },
       after: data,
     });
@@ -462,8 +498,41 @@ const mappingInput = z.object({
     .array(z.string().trim().min(1).max(recordLimits.matchValue))
     .max(recordLimits.matchValues)
     .default([]),
+  // Every entry the sample showed in the value column, for the template's drop-down.
+  valueOptions: z
+    .array(z.string().trim().min(1).max(recordLimits.matchValue))
+    .max(recordLimits.distinctValues)
+    .default([]),
 });
 export type RecordMappingInput = z.input<typeof mappingInput>;
+
+/** Saves a mapping and the template's entries, once they are known to hold no patient data. */
+async function saveMapping(
+  ctx: AccessContext,
+  source: SourceRow,
+  mapping: { valueColumn: string; dateColumn: string | null; matchValues: string[] },
+  valueOptions: string[],
+  how: "sample" | "template",
+) {
+  // These entries are stored, unlike the sample they came from, so they are scanned too.
+  const hits = scanForPhi([...valueOptions, ...mapping.matchValues].join("\n"));
+  if (hits.length > 0) throw new PhiDetectedError(hits);
+  await withTenant(ctx, async (tx) => {
+    await repo.setMapping(tx, ctx.tenantId, source.id, { ...mapping, valueOptions });
+    await recordAudit(tx, ctx, {
+      action: "update",
+      entity: "record_source",
+      entityId: source.id,
+      before: {
+        valueColumn: source.valueColumn,
+        dateColumn: source.dateColumn,
+        matchValues: source.matchValues,
+        valueOptions: source.valueOptions,
+      },
+      after: { ...mapping, valueOptions, how },
+    });
+  });
+}
 
 /**
  * Saves which columns the figure is read from, named by their headers in the sample. Each
@@ -478,6 +547,7 @@ export async function setRecordMapping(
   const data = mappingInput.parse(input);
   const source = await loadSource(ctx, sourceId);
   if (!canManage(ctx, source.facilityId)) throw new ForbiddenError("record.manage");
+  if (source.input !== "file") throw new DomainError<RecordError>("wrongInput");
   const mapping = {
     valueColumn: data.valueColumn,
     dateColumn: data.dateColumn,
@@ -492,19 +562,66 @@ export async function setRecordMapping(
   if (mappingProblem(source.method, mapping)) {
     throw new DomainError<RecordError>("matchValuesRequired");
   }
-  await withTenant(ctx, async (tx) => {
-    await repo.setMapping(tx, ctx.tenantId, source.id, mapping);
-    await recordAudit(tx, ctx, {
-      action: "update",
-      entity: "record_source",
-      entityId: source.id,
-      before: {
-        valueColumn: source.valueColumn,
-        dateColumn: source.dateColumn,
-        matchValues: source.matchValues,
-      },
-      after: mapping,
-    });
+  const valueOptions =
+    source.method === "average" ? [] : [...new Set([...data.valueOptions, ...mapping.matchValues])];
+  await saveMapping(
+    ctx,
+    source,
+    mapping,
+    valueOptions.slice(0, recordLimits.distinctValues),
+    "sample",
+  );
+}
+
+const templateInput = z.object({
+  options: z.array(z.string().max(recordLimits.matchValue)).max(recordLimits.distinctValues * 2),
+  matchValues: z.array(z.string().max(recordLimits.matchValue)).max(recordLimits.distinctValues),
+});
+export type RecordTemplateInput = z.input<typeof templateInput>;
+
+/**
+ * Sets the source to read the platform's template: fixed date and result columns and the
+ * entries the result may take. For a department with no system, or whose system cannot
+ * export, this replaces mapping a sample file.
+ */
+export async function setTemplateMapping(
+  ctx: AccessContext,
+  sourceId: string,
+  input: RecordTemplateInput,
+) {
+  const data = templateInput.parse(input);
+  const source = await loadSource(ctx, sourceId);
+  if (!canManage(ctx, source.facilityId)) throw new ForbiddenError("record.manage");
+  if (source.input !== "file") throw new DomainError<RecordError>("wrongInput");
+  const result = templateMapping(source.method, data);
+  if (!result.ok) throw new DomainError<RecordError>(result.problem);
+  await saveMapping(ctx, source, result.mapping, result.valueOptions, "template");
+}
+
+/**
+ * The source's template workbook: its mapped columns with a drop-down and date checks, for
+ * the department to fill instead of (or copied from) the paper log.
+ */
+export async function getRecordTemplate(
+  ctx: AccessContext,
+  sourceId: string,
+  text: (source: { nameAr: string | null; nameEn: string | null }) => TemplateText,
+) {
+  const source = await loadSource(ctx, sourceId);
+  if (!canManage(ctx, source.facilityId) && !allowed(ctx, "record.upload", scopeOf(source))) {
+    throw new ForbiddenError("record.upload");
+  }
+  if (source.input !== "file" || !source.valueColumn)
+    throw new DomainError<RecordError>("notMapped");
+  return buildRecordTemplate({
+    method: source.method,
+    mapping: {
+      valueColumn: source.valueColumn,
+      dateColumn: source.dateColumn,
+      matchValues: source.matchValues,
+    },
+    valueOptions: source.valueOptions,
+    text: text(source),
   });
 }
 
@@ -581,6 +698,7 @@ export async function uploadRecord(
   const source = await loadSource(ctx, sourceId);
   if (!allowed(ctx, "record.upload", scopeOf(source))) throw new ForbiddenError("record.upload");
   if (!data.phiAttested) throw new DomainError<RecordError>("phiAttestationRequired");
+  if (source.input !== "file") throw new DomainError<RecordError>("wrongInput");
   if (!source.valueColumn) throw new DomainError<RecordError>("notMapped");
   const problem = periodProblem(source.frequency, data.periodStart, toRiyadhDay(now));
   if (problem) throw new DomainError<RecordError>(problem);
@@ -602,15 +720,41 @@ export async function uploadRecord(
     }
     throw new DomainError<RecordError>(result.problem);
   }
-  const { measurement } = result;
+  return storeFigure(ctx, source, {
+    period,
+    measurement: result.measurement,
+    entry: "file",
+    file: { name: data.file.name, bytes: data.file.bytes, contentType: recordContentTypes[kind] },
+    phiScan: { scanned: true, hits },
+    now,
+  });
+}
+
+/**
+ * Stores one period's figure with its file, if any, and tells the people who act on a
+ * figure that misses its target. The file is written first and removed again if the row
+ * cannot be, so storage never holds a file without its figure for long.
+ */
+async function storeFigure(
+  ctx: AccessContext,
+  source: SourceRow,
+  data: {
+    period: { start: string; end: string };
+    measurement: Measurement;
+    entry: RecordEntry;
+    file: { name: string; bytes: Uint8Array; contentType: string } | null;
+    phiScan: { scanned: boolean; hits: PhiHit[] } | null;
+    now: Date;
+  },
+) {
+  const { period, measurement, file, now } = data;
+  const hits = data.phiScan?.hits ?? [];
   const target = targetOf(source);
   const id = uuidv7();
-  const key = storageKey(ctx.tenantId, source.facilityId, "records", source.id, id);
-  const contentType = recordContentTypes[kind];
-  const sha256 = createHash("sha256").update(data.file.bytes).digest();
-  const phiScan = { scanned: true, hits };
+  const key = file ? storageKey(ctx.tenantId, source.facilityId, "records", source.id, id) : null;
+  const sha256 = file ? createHash("sha256").update(file.bytes).digest() : null;
 
-  await putObject(key, data.file.bytes, contentType);
+  if (file && key) await putObject(key, file.bytes, file.contentType);
   try {
     await withTenant(ctx, async (tx) => {
       await repo.insertUpload(tx, ctx.tenantId, {
@@ -626,12 +770,18 @@ export async function uploadRecord(
         denominator: measurement.denominator,
         rowsTotal: measurement.rowsTotal,
         skipped: measurement.skipped,
-        fileName: data.file.name,
-        contentType,
-        bytes: data.file.bytes.length,
-        sha256,
-        storageKey: key,
-        phiScan,
+        entry: data.entry,
+        file:
+          file && key && sha256
+            ? {
+                fileName: file.name,
+                contentType: file.contentType,
+                bytes: file.bytes.length,
+                sha256,
+                storageKey: key,
+                phiScan: data.phiScan ?? { scanned: false, hits: [] },
+              }
+            : null,
         phiOverride: hits.length > 0,
         uploadedBy: ctx.userId,
         uploadedAt: now,
@@ -643,13 +793,18 @@ export async function uploadRecord(
         after: {
           sourceId: source.id,
           periodStart: period.start,
+          entry: data.entry,
           value: measurement.value,
           numerator: measurement.numerator,
           denominator: measurement.denominator,
-          fileName: data.file.name,
-          bytes: data.file.bytes.length,
-          sha256: sha256.toString("hex"),
-          phiScan,
+          ...(file && sha256
+            ? {
+                fileName: file.name,
+                bytes: file.bytes.length,
+                sha256: sha256.toString("hex"),
+                phiScan: data.phiScan,
+              }
+            : {}),
         },
       });
       if (hits.length > 0) {
@@ -672,7 +827,7 @@ export async function uploadRecord(
       }
     });
   } catch (error) {
-    await deleteObject(key).catch(() => undefined);
+    if (key) await deleteObject(key).catch(() => undefined);
     throw error;
   }
   return {
@@ -683,6 +838,68 @@ export async function uploadRecord(
       met: meetsTarget(measurement.value, target),
     },
   };
+}
+
+const paperInput = z.object({
+  periodStart: z.iso.date(),
+  numerator: z.union([z.literal(""), z.coerce.number()]).nullish(),
+  denominator: z.coerce.number(),
+  value: z.union([z.literal(""), z.coerce.number()]).nullish(),
+  photo: fileInput.nullish(),
+  // Required with a photo: a picture of a page can show what a figure never does.
+  phiAttested: z.boolean().default(false),
+});
+export type RecordPaperInput = z.input<typeof paperInput>;
+
+const blankToNull = (value: number | "" | null | undefined) =>
+  value === "" || value === null || value === undefined ? null : value;
+
+/**
+ * Takes a paper log's period: the two figures the department head counted from the page,
+ * and optionally a photo of the signed page, kept as the evidence behind them. Images are
+ * not scanned for patient data (as for documents); the uploader's statement covers them,
+ * which is why a photo suits logs that never name a patient (fridge temperatures, crash
+ * cart checks, hand hygiene observations).
+ */
+export async function enterPaperFigure(
+  ctx: AccessContext,
+  sourceId: string,
+  input: RecordPaperInput,
+  now = new Date(),
+) {
+  const data = paperInput.parse(input);
+  const source = await loadSource(ctx, sourceId);
+  if (!allowed(ctx, "record.upload", scopeOf(source))) throw new ForbiddenError("record.upload");
+  if (source.input !== "paper") throw new DomainError<RecordError>("wrongInput");
+  const problem = periodProblem(source.frequency, data.periodStart, toRiyadhDay(now));
+  if (problem) throw new DomainError<RecordError>(problem);
+  const period = periodAt(source.frequency, data.periodStart)!;
+  const figure = paperFigure(source.method, {
+    numerator: blankToNull(data.numerator),
+    denominator: data.denominator,
+    value: blankToNull(data.value),
+  });
+  if (!figure.ok) throw new DomainError<RecordError>(figure.problem);
+
+  const photo = data.photo && data.photo.bytes.length > 0 ? data.photo : null;
+  let file: { name: string; bytes: Uint8Array; contentType: string } | null = null;
+  if (photo) {
+    if (!data.phiAttested) throw new DomainError<RecordError>("phiAttestationRequired");
+    if (photo.bytes.length > maxRecordFileBytes) throw new DomainError<RecordError>("fileTooLarge");
+    const kind = detectFileKind(photo.bytes);
+    if (kind !== "png" && kind !== "jpeg")
+      throw new DomainError<RecordError>("unsupportedFileType");
+    file = { name: photo.name, bytes: photo.bytes, contentType: documentContentTypes[kind] };
+  }
+  await consumeRateLimit("upload", ctx.userId);
+  return storeFigure(ctx, source, {
+    period,
+    measurement: figure.measurement,
+    entry: file ? "photo" : "manual",
+    file,
+    phiScan: file ? { scanned: false, hits: [] } : null,
+    now,
+  });
 }
 
 /** Thrown when an export lacks mapped columns; carries their names for the message. */
@@ -742,6 +959,7 @@ export function citedRecordView(upload: {
   value: { toNumber(): number };
   numerator: number | null;
   denominator: number;
+  entry: RecordEntry;
   source: { id: string; nameAr: string | null; nameEn: string | null };
 }) {
   return {
@@ -754,5 +972,6 @@ export function citedRecordView(upload: {
     valueText: figureText(upload.method, upload.value.toNumber()),
     numerator: upload.numerator,
     denominator: upload.denominator,
+    entry: upload.entry,
   };
 }

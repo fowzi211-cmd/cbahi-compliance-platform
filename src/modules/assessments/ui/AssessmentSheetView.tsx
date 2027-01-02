@@ -28,6 +28,7 @@ export type CitableRecordOption = {
   periodStart: string;
   periodEnd: string;
   valueText: string;
+  entry: "file" | "photo" | "manual";
   elementIds: string[];
 };
 type SheetElement = AssessmentSheet["chapters"][number]["standards"][number]["elements"][number];
@@ -140,6 +141,7 @@ function recordLabel(
     periodStart: string;
     periodEnd: string;
     valueText: string;
+    entry: "file" | "photo" | "manual";
   },
 ) {
   const first = formatMonth(new Date(`${record.periodStart}T12:00:00Z`), locale);
@@ -154,6 +156,7 @@ function recordLabel(
     source: localized(locale, record.nameAr, record.nameEn).text,
     period,
     value: record.valueText,
+    entry: record.entry,
   });
 }
 

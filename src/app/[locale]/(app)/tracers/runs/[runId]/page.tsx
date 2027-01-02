@@ -84,6 +84,14 @@ async function RunBody({
           {t("list.runProgress", { scored: sheet.progress.scored, total: sheet.progress.total })}
         </span>
       </p>
+      {sheet.assessment.status !== "submitted" && (
+        <Link
+          href={`/tracers/runs/${runId}/print`}
+          className="text-primary text-sm hover:underline"
+        >
+          {t("print.link")}
+        </Link>
+      )}
     </div>
   );
 

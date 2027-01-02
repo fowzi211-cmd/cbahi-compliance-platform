@@ -47,7 +47,7 @@ export async function AppShell({
         idleSeconds={sessionPolicy.idleSeconds}
         refreshSeconds={sessionPolicy.refreshSeconds}
       />
-      <header className="border-border bg-background/95 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur">
+      <header className="border-border bg-background/95 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur print:hidden">
         <MobileNav hidden={hiddenNav} />
         <Link href="/" className="text-primary text-xl font-bold">
           {t("appName")}
@@ -61,10 +61,10 @@ export async function AppShell({
         </div>
       </header>
       <div className="flex flex-1">
-        <aside className="border-border hidden w-72 shrink-0 border-e p-4 lg:block">
+        <aside className="border-border hidden w-72 shrink-0 border-e p-4 lg:block print:hidden">
           <SidebarNav hidden={hiddenNav} />
         </aside>
-        <main id="main" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <main id="main" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
           {children}
         </main>
       </div>

@@ -89,7 +89,7 @@ async function RecordsBody({ locale }: { locale: Locale }) {
                             ),
                             value: s.latest.valueText,
                           })
-                        : s.mapping
+                        : s.mapping || s.input === "paper"
                           ? t("list.noUploads")
                           : t("list.notMapped")}
                     </span>

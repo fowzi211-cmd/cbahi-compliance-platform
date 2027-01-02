@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, FileSpreadsheet } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -15,11 +15,14 @@ import {
   getRecordSource,
   getRecordSourceOptions,
   recordLimits,
+  templateHeaders,
   type RecordSourceDetail,
 } from "@/modules/records/service";
 import { TargetBadge } from "@/modules/records/ui/Badges";
 import { LinkElementForm } from "@/modules/records/ui/LinkElementForm";
 import { MappingForm } from "@/modules/records/ui/MappingForm";
+import { PaperForm } from "@/modules/records/ui/PaperForm";
+import { TemplateForm } from "@/modules/records/ui/TemplateForm";
 import { periodLabel } from "@/modules/records/ui/period";
 import { RecordActionButton } from "@/modules/records/ui/RecordActionButton";
 import { SourceForm } from "@/modules/records/ui/SourceForm";
@@ -27,8 +30,10 @@ import { UploadForm } from "@/modules/records/ui/UploadForm";
 import { localized } from "@/modules/standards/service";
 import {
   archiveSourceAction,
+  enterPaperAction,
   readSampleAction,
   setMappingAction,
+  setTemplateAction,
   setSourceElementAction,
   updateSourceAction,
   uploadRecordAction,
@@ -63,6 +68,7 @@ export default async function RecordSourcePage({
 /** How the figure is read, in a sentence a department head can check against their log. */
 async function howMeasured(locale: Locale, source: RecordSourceDetail) {
   const t = await getTranslations({ locale, namespace: "records.detail" });
+  if (source.input === "paper") return t(`measured.paper.${source.method}`);
   if (!source.mapping) return t("notMappedYet");
   const list = new Intl.ListFormat(locale, { type: "disjunction" });
   const values = list.format(source.mapping.matchValues.map((v) => `«${v}»`));
@@ -92,6 +98,11 @@ async function SourceBody({
   const name = (ar: string | null, en: string | null) => localized(locale, ar, en).text;
   const linked = new Set(source.elements.map((e) => e.id));
   const elementChoices = (options?.elements ?? []).filter((e) => !linked.has(e.id));
+  // The source already reads the platform's template (its mapping is the template's own).
+  const usesTemplate =
+    source.mapping?.dateColumn === templateHeaders.date &&
+    (source.mapping.valueColumn === templateHeaders.result ||
+      source.mapping.valueColumn === templateHeaders.value);
   const periods = await Promise.all(
     endedPeriods(source.frequency, toRiyadhDay(new Date()), 12).map(async (p) => ({
       value: p.start,
@@ -139,17 +150,67 @@ async function SourceBody({
         )}
       </div>
 
-      {source.canUpload && source.mapping && (
+      {source.canUpload && source.input === "paper" && (
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <CardTitle>{t("paper.title")}</CardTitle>
+            <CardDescription>{t("paper.intro")}</CardDescription>
+          </div>
+          <PaperForm
+            sourceId={source.id}
+            method={source.method}
+            periods={periods}
+            action={enterPaperAction}
+          />
+        </Card>
+      )}
+
+      {source.canUpload && source.input === "file" && source.mapping && (
         <Card className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <CardTitle>{t("upload.title")}</CardTitle>
             <CardDescription>{t("upload.intro")}</CardDescription>
           </div>
           <UploadForm sourceId={source.id} periods={periods} action={uploadRecordAction} />
+          <p className="text-sm">
+            <a
+              href={getPathname({ href: `/records/${source.id}/template`, locale })}
+              className="text-primary inline-flex items-center gap-1 hover:underline"
+              data-testid="template-download"
+            >
+              <FileSpreadsheet className="size-4 shrink-0" aria-hidden />
+              {t("template.download")}
+            </a>
+            <span className="text-muted-foreground block">{t("template.downloadHint")}</span>
+          </p>
         </Card>
       )}
 
-      {source.canManage && (
+      {source.canManage && source.input === "file" && (
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <CardTitle>{t("template.title")}</CardTitle>
+            <CardDescription>{t("template.intro")}</CardDescription>
+          </div>
+          <TemplateForm
+            sourceId={source.id}
+            method={source.method}
+            current={
+              usesTemplate
+                ? {
+                    counted: source.mapping!.matchValues,
+                    others: source.valueOptions.filter(
+                      (o) => !source.mapping!.matchValues.includes(o),
+                    ),
+                  }
+                : null
+            }
+            action={setTemplateAction}
+          />
+        </Card>
+      )}
+
+      {source.canManage && source.input === "file" && (
         <Card className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <CardTitle>{t("mapping.title")}</CardTitle>
@@ -238,16 +299,21 @@ async function SourceBody({
                         )}
                       </td>
                       <td className="p-3 align-top">
-                        <a
-                          href={getPathname({
-                            href: `/records/uploads/${u.id}/download`,
-                            locale,
-                          })}
-                          className="text-primary inline-flex items-center gap-1 break-all hover:underline"
-                        >
-                          <Download className="size-3 shrink-0" aria-hidden />
-                          <bdi>{u.fileName}</bdi>
-                        </a>
+                        {u.fileName ? (
+                          <a
+                            href={getPathname({
+                              href: `/records/uploads/${u.id}/download`,
+                              locale,
+                            })}
+                            className="text-primary inline-flex items-center gap-1 break-all hover:underline"
+                          >
+                            <Download className="size-3 shrink-0" aria-hidden />
+                            <bdi>{u.fileName}</bdi>
+                          </a>
+                        ) : null}
+                        {u.entry !== "file" && (
+                          <Badge className="block w-fit">{t(`detail.entry.${u.entry}`)}</Badge>
+                        )}
                         <span className="text-muted-foreground block">
                           {formatDateTime(u.uploadedAt, locale)}
                         </span>
@@ -322,6 +388,7 @@ async function SourceBody({
                   )
                 : "",
               targetDirection: source.target?.direction ?? "atLeast",
+              input: source.input,
             }}
             departments={options.departments.map((d) => ({
               value: d.id,

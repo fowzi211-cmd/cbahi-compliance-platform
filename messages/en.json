@@ -904,7 +904,7 @@
       "record": "Figure from a record source",
       "noRecord": "No record figure",
       "recordHint": "For evidence of type “KPI”. Figures of sources serving this element come first.",
-      "recordLabel": "{source}, {period}: {value}",
+      "recordLabel": "{source}, {period}: {value}{entry, select, photo { (from the paper log)} manual { (typed in)} other {}}",
       "periodRange": "{start} – {end}"
     },
     "evidenceKinds": {
@@ -1349,6 +1349,21 @@
       "esrLevelNotAllowed": "ESR elements take only “Met” or “Not met”.",
       "evidenceRequired": "Describe what you saw or heard: this result needs it.",
       "commentRequired": "Say why the element is not applicable."
+    },
+    "print": {
+      "link": "Paper copy to print",
+      "back": "Back to the run",
+      "print": "Print",
+      "intro": "Print this form for a walk where no phone is at hand. It lists this run's own sample, and its code opens the run so the results can be recorded afterwards.",
+      "wholeFacility": "Whole facility",
+      "started": "Started on {date}",
+      "sample": "{count, plural, one {One element in the sample} other {# elements in the sample}}",
+      "qrAlt": "QR code that opens this run in Mustamir",
+      "qrCaption": "Scan to record the results",
+      "noPatients": "Do not write patients' names or numbers on this form.",
+      "walkedBy": "Walked by",
+      "signature": "Signature",
+      "date": "Date"
     }
   },
   "mockSurveys": {
@@ -1771,7 +1786,16 @@
       "targetHint": "Optional. A figure that misses it alerts the department head and the quality team.",
       "create": "Create source",
       "save": "Save changes",
-      "saved": "Changes saved."
+      "saved": "Changes saved.",
+      "input": "How the log arrives",
+      "inputs": {
+        "file": "Excel or CSV file (from a system or the platform's template)",
+        "paper": "Paper log (two figures and a photo of the page)"
+      },
+      "inputHints": {
+        "file": "The department head uploads the period's file as their system exports it, or the platform's template once filled in.",
+        "paper": "The department keeps its paper log. Each period its head enters two figures from it, with a photo of the signed page where possible."
+      }
     },
     "mapping": {
       "title": "Columns",
@@ -1820,7 +1844,12 @@
         "share": "The figure is the share of rows whose “{column}” is {values}.",
         "count": "The figure is the number of rows whose “{column}” is {values}.",
         "countAll": "The figure is the number of rows.",
-        "average": "The figure is the average of “{column}”."
+        "average": "The figure is the average of “{column}”.",
+        "paper": {
+          "share": "The figure is the share met out of the total, as the department head counted them from the paper log.",
+          "count": "The figure is the number of cases, as the department head counted them from the paper log.",
+          "average": "The figure is the average as the department head worked it out from the paper log."
+        }
       },
       "uploads": "Uploads",
       "noUploads": "Nothing uploaded yet.",
@@ -1841,7 +1870,11 @@
       "settingsTitle": "Source settings",
       "archiveTitle": "Stop this source",
       "archiveHint": "The source leaves the list and no more files are asked for. Its uploads stay on record, and scores that cite them keep them.",
-      "archive": "Stop source"
+      "archive": "Stop source",
+      "entry": {
+        "photo": "Photo of the paper log",
+        "manual": "Typed in, no photo"
+      }
     },
     "badge": {
       "met": "On target",
@@ -1872,7 +1905,53 @@
       "unreadableFile": "The file could not be read. Save it again from Excel and retry.",
       "noHeader": "The file has no header row.",
       "tooManyRows": "The file has more than 20,000 rows. Export only the period you are reporting.",
-      "phiAttestationRequired": "Confirm that the file holds no patient data."
+      "phiAttestationRequired": "Confirm that the file holds no patient data.",
+      "wrongInput": "This action does not fit how this log arrives. Change it in the source settings.",
+      "invalidFigures": "Check the two figures: whole numbers from zero, the count no more than the total, and a total of at least one.",
+      "optionsRequired": "List the entries the result column takes, one per line (up to 30). For a share, list at least one that does not count.",
+      "unknownMatchValue": "Every entry that counts must be one of the result column's entries."
+    },
+    "paper": {
+      "title": "Enter a period from the paper log",
+      "intro": "Count two figures for the period from the log and enter them. A photo of the signed page is kept as evidence for the surveyor, so attach one where you can.",
+      "numerator": {
+        "share": "Number met (for example done, compliant)",
+        "count": "Number of cases (for example expired, wrong)"
+      },
+      "denominator": {
+        "share": "Total (checked or required)",
+        "count": "Number checked",
+        "average": "Number of readings"
+      },
+      "average": "Average",
+      "photo": "Photo of the page (optional)",
+      "photoHint": "PNG or JPEG up to 10 MB. Photograph the signed page, never a page with a patient's name.",
+      "submit": "Save the period",
+      "saved": "Period saved. The figure is {value}."
+    },
+    "template": {
+      "title": "The platform's template",
+      "intro": "For a department with no system to export from: it fills a ready Excel template with fixed columns and a drop-down, so no sample file or column mapping is needed.",
+      "counted": {
+        "share": "Entries that count (one per line)",
+        "count": "Entries to count (one per line)"
+      },
+      "others": "Other entries (one per line)",
+      "linesHint": "These entries make up the drop-down of the template's result column.",
+      "averageHint": "The template has a date column and a numeric value column; the figure is their average.",
+      "use": "Use the platform's template",
+      "saved": "The source now reads the platform's template. Download it from the upload card.",
+      "download": "Download the Excel template for this source",
+      "downloadHint": "With this source's columns, a drop-down and date checks. Upload it as it is once filled in.",
+      "file": {
+        "sheet": "Log",
+        "instructionsSheet": "How to fill in",
+        "title": "Log template: {name}",
+        "line1": "Write one row per check or case on the «Log» sheet, starting on row 2. Do not change the column headings.",
+        "line2": "Pick the result from the drop-down and write dates as year-month-day.",
+        "line3": "Never write anything that identifies a patient: no name, ID number or medical record number.",
+        "line4": "At the end of the period, upload the file as it is from the source's page in Mustamir."
+      }
     }
   }
 }

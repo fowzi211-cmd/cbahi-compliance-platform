@@ -128,6 +128,10 @@ export function MappingForm({
           {method !== "average" && (
             <fieldset className="flex flex-col gap-2" key={chosenValue}>
               <legend className="mb-1 text-sm font-medium">{t(`matchLegend.${method}`)}</legend>
+              {/* Every entry seen, counted or not: the template's drop-down lists them. */}
+              {values.map((value) => (
+                <input key={value} type="hidden" name="valueOptions" value={value} />
+              ))}
               {values.length === 0 ? (
                 <p className="text-muted-foreground text-sm">{t("noValues")}</p>
               ) : (

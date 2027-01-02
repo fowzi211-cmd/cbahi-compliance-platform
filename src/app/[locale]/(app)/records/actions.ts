@@ -11,12 +11,15 @@ import {
   MissingColumnsError,
   archiveRecordSource,
   createRecordSource,
+  enterPaperFigure,
   readSampleColumns,
   setRecordMapping,
   setRecordSourceElement,
+  setTemplateMapping,
   updateRecordSource,
   uploadRecord,
   type RecordFrequency,
+  type RecordInput,
   type RecordMethod,
   type TargetDirection,
 } from "@/modules/records/service";
@@ -26,14 +29,19 @@ import type { SampleState, UploadState } from "@/modules/records/ui/state";
 // checks the caller's right to the source's own facility.
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+const lines = (form: FormData, name: string) =>
+  text(form, name)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 async function context() {
   const locale = (await getLocale()) as Locale;
   return { locale, ctx: await requireAppContext(locale) };
 }
 
-async function fileOf(form: FormData) {
-  const file = form.get("file");
+async function fileOf(form: FormData, name = "file") {
+  const file = form.get(name);
   return file instanceof File
     ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
     : { name: "", bytes: new Uint8Array() };
@@ -47,6 +55,7 @@ const sourceFields = (form: FormData) => ({
   method: text(form, "method") as RecordMethod,
   target: text(form, "target"),
   targetDirection: text(form, "targetDirection") as TargetDirection,
+  input: (text(form, "input") || "file") as RecordInput,
 });
 
 const refresh = () => revalidatePath("/[locale]/records", "layout");
@@ -121,8 +130,44 @@ export async function setMappingAction(_: FormState, form: FormData): Promise<Fo
       valueColumn: text(form, "valueColumn"),
       dateColumn: text(form, "dateColumn"),
       matchValues: form.getAll("matchValues").map(String),
+      valueOptions: form.getAll("valueOptions").map(String),
     }),
   );
+}
+
+export async function setTemplateAction(_: FormState, form: FormData): Promise<FormState> {
+  const { ctx } = await context();
+  return attempt(() =>
+    setTemplateMapping(ctx.access, text(form, "sourceId"), {
+      // One entry per line, as typed: those that count, then the rest.
+      options: [...lines(form, "counted"), ...lines(form, "others")],
+      matchValues: lines(form, "counted"),
+    }),
+  );
+}
+
+export async function enterPaperAction(_: UploadState, form: FormData): Promise<UploadState> {
+  const { ctx } = await context();
+  try {
+    const { measurement } = await enterPaperFigure(ctx.access, text(form, "sourceId"), {
+      periodStart: text(form, "periodStart"),
+      numerator: text(form, "numerator"),
+      denominator: text(form, "denominator"),
+      value: text(form, "value"),
+      photo: await fileOf(form, "photo"),
+      phiAttested: form.get("phiAttested") === "true",
+    });
+    refresh();
+    return {
+      status: "uploaded",
+      valueText: measurement.valueText,
+      met: measurement.met,
+      rows: measurement.rowsUsed,
+      skipped: 0,
+    };
+  } catch (error) {
+    return { status: "error", error: formErrorCode(error) };
+  }
 }
 
 export async function uploadRecordAction(_: UploadState, form: FormData): Promise<UploadState> {

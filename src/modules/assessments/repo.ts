@@ -126,6 +126,7 @@ export function listScores(tx: Tx, tenantId: string, assessmentId: string) {
               value: true,
               numerator: true,
               denominator: true,
+              entry: true,
               source: { select: { id: true, nameAr: true, nameEn: true } },
             },
           },

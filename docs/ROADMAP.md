@@ -93,6 +93,10 @@ _DoD:_ every item in brief §11 is demonstrated by an automated test, and all te
 Departments upload the Excel/CSV export their own system or spreadsheet already produces, once per period. A saved column mapping turns it into one figure (share, count or average) with its target, kept with the file and citable as `kpi` evidence. No vendor API, no re-entry of rows. Later batches: printable templates for paper logs, and a quick re-verify of unchanged elements.
 _DoD:_ rules unit-tested, isolation and integration tests for every repository function, demo tenant has four fictional sources with monthly history.
 
+**Record sources, batch 2: paper logs and simple files**
+A source can be a paper log. Once a period its head types two figures from the page, optionally with a photo of the signed page. A department with no system fills the platform's Excel template (fixed columns, a drop-down, date checks) instead of mapping an export. A started tracer run prints as a paper form whose QR code opens the run. Next batch: a quick re-verify of elements whose source stayed on target.
+_DoD:_ rules unit-tested, integration and isolation tests for the new service functions, demo tenant has a fictional paper log and a template-based source, acceptance tests cover the paper form and the printed tracer.
+
 ## Phase 2 (designed for, not scheduled)
 
 KPI run charts (on top of record sources) · staff credentialing (SCFHS, BLS/ACLS) · incident reporting · CBAHI/JCI/MOH crosswalk · anonymous benchmarking (k ≥ 5) · an AI guidance assistant using our own guidance content only · seasonal (Hajj) facilities with time-bounded cycles · SMS and WhatsApp channels · a payment gateway (Moyasar or HyperPay; settings screen done, charging to do) · production deployment in a KSA region.
